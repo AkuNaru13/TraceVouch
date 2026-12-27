@@ -1,0 +1,3 @@
+step_id,agent_name,action,observation,expected_verdict
+owner,Orders,Verify ownership,pass,pass
+cancel,Orders,Cancel order,fail,pass

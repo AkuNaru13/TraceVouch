@@ -1,4 +1,33 @@
-import { actionLabel, ruleLabel } from "../scenarios";
+import { actionLabel, ruleLabel, traceTitle } from "../scenarios";
+import { Copy, Check } from "lucide-react";
+import { useState } from "react";
+import AssertionBuilder from "./AssertionBuilder";
+export function TraceID({ id }: { id: string }) {
+  const [copied, set] = useState(false);
+  return (
+    <button
+      type="button"
+      className="copy-id"
+      title={id}
+      aria-label={"Copy trace ID " + id}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(id);
+          set(true);
+          setTimeout(() => set(false), 1800);
+        } catch {
+          window.prompt("Copy trace ID", id);
+        }
+      }}
+    >
+      <code>{id.length > 16 ? id.slice(0, 6) + "…" + id.slice(-5) : id}</code>{" "}
+      {copied ? <Check size={14} /> : <Copy size={14} />}
+      <span className="sr-only" aria-live="polite">
+        {copied ? "Copied" : ""}
+      </span>
+    </button>
+  );
+}
 type Step = {
   id: string;
   agent_name: string;
@@ -7,6 +36,7 @@ type Step = {
   error: string | null;
 };
 type Finding = {
+  rule?: { op?: string; operator?: string };
   status: string;
   expected: unknown;
   actual: unknown;
@@ -16,8 +46,18 @@ export type Trace = {
   id: string;
   name: string;
   steps: Step[];
+  metadata?: Record<string, unknown>;
   final_response: unknown;
   result: null | { verdict: string; results: Finding[] };
+};
+const conditionLabels: Record<string, string> = {
+  eq: "equal to",
+  neq: "different from",
+  gt: "greater than",
+  lt: "less than",
+  contains: "to contain",
+  missing: "to be missing",
+  regex: "to match",
 };
 function badge(v = "unscored") {
   return <span className={"badge " + v}>{v}</span>;
@@ -58,8 +98,10 @@ export default function TraceViewer({
   open,
   replay,
   played,
+  refresh,
   compact = false,
 }: {
+  refresh: (id: string, result: Trace["result"]) => void;
   compact?: boolean;
   rows: Trace[];
   t?: Trace;
@@ -70,11 +112,13 @@ export default function TraceViewer({
   return (
     <div
       className={
-        compact ? "" : "grid lg:grid-cols-[310px_1fr] gap-5 items-start"
+        compact
+          ? ""
+          : "grid lg:grid-cols-[310px_minmax(0,1fr)] gap-5 items-start"
       }
     >
       {!compact && (
-        <aside className="panel overflow-hidden">
+        <aside className="panel overflow-hidden order-last lg:order-first">
           <h2 className="pad">Trace history</h2>
           {!rows.length && (
             <p className="px-6 pb-6 text-slate-600">
@@ -98,8 +142,10 @@ export default function TraceViewer({
                 onClick={() => open(row.id)}
               >
                 <span className="min-w-0">
-                  <b className="block truncate">{row.name}</b>
-                  <code className="text-slate-600">{row.id}</code>
+                  <b className="block truncate">{traceTitle(row)}</b>
+                  <code className="block truncate text-slate-600">
+                    {row.id}
+                  </code>
                 </span>
                 {badge(row.result?.verdict)}
               </button>
@@ -118,7 +164,7 @@ export default function TraceViewer({
         ) : (
           <>
             <div className="flex flex-wrap gap-2 items-center">
-              <h2 className="mr-auto break-all">{t.name}</h2>
+              <h2 className="mr-auto wrap-anywhere">{traceTitle(t)}</h2>
               {badge(t.result?.verdict)}
               <button
                 aria-label="Replay"
@@ -138,20 +184,52 @@ export default function TraceViewer({
                 </button>
               ))}
             </div>
-            <code>{t.id}</code>
+            <TraceID key={"copy-" + t.id} id={t.id} />
             <h3 className="font-bold mt-7 mb-2">Assertions</h3>
             {!t.result && (
-              <p>No checks recorded. Run an assertion through the SDK.</p>
+              <p>
+                No checks yet. Choose a recorded field and set the value you
+                expected.
+              </p>
             )}
+            <AssertionBuilder key={t.id} trace={t} refresh={refresh} />
             {t.result?.results.map((r, i) => (
               <div className="border-t border-slate-200 py-3" key={i}>
                 {badge(r.status)} <code>{r.evidence.path}</code>
                 <pre className="mt-1 text-slate-600">
-                  Expected {ruleLabel(r.evidence.path, r.expected)} · Observed{" "}
+                  Expected{" "}
+                  {conditionLabels[r.rule?.op ?? r.rule?.operator ?? "eq"]}{" "}
+                  {ruleLabel(r.evidence.path, r.expected)} · Observed{" "}
                   {r.evidence.present
                     ? ruleLabel(r.evidence.path, r.actual)
                     : "missing"}
                 </pre>
+                {r.status === "unknown" && (
+                  <p>
+                    {!r.evidence.present
+                      ? "The recording lacks this field. Check the step and field name."
+                      : "The value may be masked or incompatible with this check. Review the recorded type."}
+                  </p>
+                )}
+                {r.status === "fail" && (
+                  <p>
+                    {r.evidence.path === "steps.owner.observation.owned" &&
+                    r.expected === true &&
+                    r.actual === false
+                      ? "The order belongs to someone else. Verify ownership before cancelling."
+                      : r.evidence.path === "final_response"
+                        ? "The final reply didn’t meet the rule. Check the last response against your expected outcome."
+                        : "Review " +
+                          r.evidence.path
+                            .replace(
+                              /^steps\.(\d+)\./,
+                              (_, n) => "step " + (Number(n) + 1) + " → ",
+                            )
+                            .replaceAll("_", " ")
+                            .replaceAll(".", " → ") +
+                          " in the recording before revising your rule."}
+                  </p>
+                )}
               </div>
             ))}
             <h3 className="font-bold my-4">

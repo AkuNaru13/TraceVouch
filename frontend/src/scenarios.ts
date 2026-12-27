@@ -40,3 +40,18 @@ export function imported(trace: Trace): Scenario {
     steps: trace.steps.map((s) => ({ ...s, expected_verdict: verdict })),
   };
 }
+
+export function traceTitle(t: Trace) {
+  const demo = /^(order-cancel|wrong-owner|missing-owner)-[a-f0-9]{8}$/.exec(
+    t.id,
+  )?.[1];
+  const label =
+    demo === "order-cancel"
+      ? "Order cancellation"
+      : demo === "wrong-owner"
+        ? "Wrong owner"
+        : demo
+          ? "Missing evidence"
+          : "";
+  return label ? label + " · " + t.name : t.name || t.id;
+}

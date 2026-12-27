@@ -3,6 +3,7 @@
 
 import json
 import logging
+from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from secrets import token_urlsafe
@@ -332,6 +333,7 @@ def validate_trace(payload: Annotated[Any, Body()] = None, csv: bool = False):
 def upload(trace: dict):
     try:
         t = inspect_trace(trace)
+        t.metadata["saved_at"] = datetime.now(timezone.utc).isoformat()
         return {"id": storage.save_trace(t).id}
     except IntegrityError:
         raise HTTPException(409, "Duplicate ID")
@@ -472,6 +474,7 @@ def scenario(id: str, case: dict | None = None):
         t = demo_agent.run(id)
         t.id = id + "-" + uuid4().hex[:8]
         execute_trace(t)
+        t.metadata["saved_at"] = datetime.now(timezone.utc).isoformat()
         storage.save_trace(t)
         result = check(
             t.id,

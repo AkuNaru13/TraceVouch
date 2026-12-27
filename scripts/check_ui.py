@@ -22,7 +22,7 @@ with sync_playwright() as pw:
         ("missing-owner", "unknown"),
     ]:
         page.get_by_label("Demo scenario").select_option(key)
-        page.get_by_text("Run demo").click()
+        page.get_by_role("button", name="Run demo", exact=True).click()
         expect(page.locator("section.panel .badge").first).to_have_text(status)
     page.get_by_text("Replay", exact=True).click()
     expect(page.get_by_text("Recorded replay", exact=False)).to_be_visible()

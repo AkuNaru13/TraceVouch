@@ -40,21 +40,44 @@ export default function TraceImporter({
   const [saved, mark] = useState(false);
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
-  const submitLabel = dry
-    ? "Validate"
-    : report?.valid
-      ? "Save trace"
-      : "Validate and save";
+  const submitLabel =
+    report?.valid && dry
+      ? "Save validated trace"
+      : dry
+        ? "Validate"
+        : report?.valid
+          ? "Save trace"
+          : "Validate and save";
   const csv = format === "CSV";
   const trace = report?.redacted?.steps ? report.redacted : undefined;
   const problems = error ? [error] : (report?.errors ?? []);
+  const sample = csv ? "/sample.csv" : "/sample.json";
+  async function loadSample() {
+    wait(true);
+    try {
+      const response = await fetch(sample);
+      if (!response.ok) throw Error();
+      const content = await response.text();
+      if (input.current) input.current.value = "";
+      toggle(true);
+      reset(
+        new File([content], sample.slice(1), {
+          type: csv ? "text/csv" : "application/json",
+        }),
+      );
+    } catch {
+      fail("Couldn’t load the sample. Choose a local file instead.");
+    } finally {
+      wait(false);
+    }
+  }
   function reset(f?: File) {
     pick(f);
     show(undefined);
     mark(false);
     fail("");
   }
-  const canSubmit = !!file && !busy && !saved && !(dry && report?.valid);
+  const canSubmit = !!file && !busy && !saved;
   async function validate() {
     if (!file || !canSubmit) return;
     wait(true);
@@ -74,7 +97,7 @@ export default function TraceImporter({
         )) as Report;
         show(result);
       }
-      if (result.valid && !dry) {
+      if (result.valid && (!dry || report?.valid)) {
         await api("/traces", "POST", result.redacted);
         mark(true);
         notify("Trace imported");
@@ -105,7 +128,7 @@ export default function TraceImporter({
       <div className="work-banner">
         <TraceWave />
         <h1>Import a trace</h1>
-        <p>Check a recording before saving it to your dashboard.</p>
+        <p>Preview a JSON or CSV recording before you save it.</p>
       </div>
       <div className="import-layout">
         <section className="panel pad space-y-5 import-form">
@@ -139,12 +162,11 @@ export default function TraceImporter({
                   step_id,agent_name,action,observation,expected_verdict
                 </code>
                 <br />
-                Leave step IDs blank to generate them. Use pass, fail or unknown.
+                Leave step IDs blank to generate them. Use pass, fail or
+                unknown.
               </p>
             ) : (
-              <p>
-                Include the steps in order and the agent’s final response.
-              </p>
+              <p>Include the steps in order and the agent’s final response.</p>
             )}
             <label htmlFor="trace-upload">
               <span className="upload-caption">
@@ -170,27 +192,29 @@ export default function TraceImporter({
                 }}
               />
             </label>
-            <label className="!flex items-center">
-              <input
-                type="checkbox"
-                className="checkbox !w-5 h-5"
-                checked={dry}
-                disabled={saved}
-                onChange={(e) => {
-                  toggle(e.target.checked);
-                  fail("");
-                }}
-              />
-              Validate only – don’t save
-            </label>
+            {!report?.valid && (
+              <label className="!flex items-center">
+                <input
+                  type="checkbox"
+                  className="checkbox !w-5 h-5"
+                  checked={dry}
+                  disabled={saved || busy}
+                  onChange={(e) => {
+                    toggle(e.target.checked);
+                    fail("");
+                  }}
+                />
+                Validate only – don’t save
+              </label>
+            )}
             <p className="text-sm text-slate-600">
               {report?.valid
                 ? saved
                   ? "You can find this run on the dashboard."
                   : dry
-                    ? "Uncheck “Validate only” to save this trace."
+                    ? "Preview ready. Save it or discard it below."
                     : "Save the validated trace to your dashboard."
-                : "Remove secrets from free text first. Only recognized fields are masked."}
+                : "Remove secrets from free text. Only recognized fields are masked."}
             </p>
             <div className="flex flex-wrap gap-3">
               <button
@@ -203,7 +227,9 @@ export default function TraceImporter({
               </button>
               {file && (
                 <button
-                  aria-label={saved ? "Import another trace" : "Discard preview"}
+                  aria-label={
+                    saved ? "Import another trace" : "Discard preview"
+                  }
                   className="btn"
                   onClick={() => {
                     reset();
@@ -230,8 +256,51 @@ export default function TraceImporter({
             </div>
           )}
         </section>
+        {!report && (
+          <aside className="sample-preview">
+            <h2>Try a sample trace</h2>
+            <p>
+              {csv
+                ? "The agent verified ownership but failed to cancel the order. The CSV records both outcomes."
+                : "Follow an order cancellation from the ownership check to the customer’s reply."}
+            </p>
+            <ol>
+              {(csv
+                ? ["Verify ownership", "Cancel order"]
+                : ["Check ownership", "Cancel order", "Respond"]
+              ).map((label, i) => (
+                <li key={label}>
+                  <span>{i + 1}</span>
+                  {label}
+                  <code>
+                    {
+                      (csv
+                        ? ["pass", "fail"]
+                        : ["owned: true", "cancelled", "Cancelled"])[i]
+                    }
+                  </code>
+                </li>
+              ))}
+            </ol>
+            <div className="flex flex-wrap items-center gap-4">
+              <button
+                className="btn btn-sm"
+                disabled={busy}
+                onClick={loadSample}
+              >
+                Use sample {format}
+              </button>
+              <a className="sample-link" href={sample} download>
+                Download sample {format}
+              </a>
+            </div>
+          </aside>
+        )}
         {report && (
-          <section className="panel pad space-y-4 import-result" data-valid={report.valid}>
+          <section
+            className="panel pad space-y-4 import-result"
+            data-valid={report.valid}
+          >
             <h2>
               <output>
                 {saved

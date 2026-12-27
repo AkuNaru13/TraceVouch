@@ -388,12 +388,13 @@ function Walkthrough() {
           <Volume2 size={18} aria-hidden="true" />
           Play from start with sound
         </button>
-        <span>0:26</span>
+        <span>0:31</span>
       </figcaption>
       <p id="walkthrough-summary" className="sr-only">
-        A refund goes through, but the order is still shipping. TraceVouch
-        shows the recorded tool call that failed the cancellation rule.
-        After a prompt change, a new run passes all three checks.
+        Did the agent cancel the order? TraceVouch checks the recorded
+        actions against your rules. Step three issued a refund instead of
+        canceling the order. After a prompt change, a fresh run passes all
+        three checks.
       </p>
     </figure>
   );

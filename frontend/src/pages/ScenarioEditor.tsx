@@ -170,10 +170,21 @@ export default function ScenarioEditor({
     note(
       target.name +
         " · " +
+        "Recorded verdict: " +
         result.verdict +
+        (result.verdict === "unknown"
+          ? ". No conclusive verdict for " +
+            result.results
+              .filter((r: { actual: string }) => r.actual === "unknown")
+              .map((r: { id: string }) => r.id)
+              .join(", ") +
+            ". Record pass or fail in the observation or its verdict field."
+          : "") +
         " · " +
         (result.matched
-          ? "Expectations matched"
+          ? result.verdict === "unknown"
+            ? "Expected values agree, but this is not a pass."
+            : "Expectations matched"
           : "Mismatch at " +
             result.results
               .filter((r: { matched: boolean }) => !r.matched)
@@ -270,7 +281,7 @@ export default function ScenarioEditor({
       <div className="work-banner">
         <TraceWave />
         <h1>Scenario editor</h1>
-        <p>Choose what should happen at each step.</p>
+        <p>Compare each recorded step with the outcome you expected.</p>
         <button
           type="button"
           className="saved-jump lg:hidden"
@@ -307,79 +318,108 @@ export default function ScenarioEditor({
           <Save size={16} />
           Save
         </button>
-        <button
-          className="btn"
-          onClick={() => {
-            patch({ id: undefined, name: item.name + " - copy" });
-            report([]);
-          }}
-        >
-          <Copy size={16} />
-          <span>
-            Duplicate<span className="tool-detail"> scenario</span>
-          </span>
+        <button className="btn" popoverTarget="more-tools">
+          More actions
         </button>
-        <button
-          aria-label="Undo"
-          className="btn btn-ghost"
-          disabled={!past.length}
-          onClick={() => travel(true)}
-        >
-          <Undo2 size={16} />
-          Undo
-        </button>
-        <button
-          aria-label="Redo"
-          className="btn btn-ghost"
-          disabled={!future.length}
-          onClick={() => travel(false)}
-        >
-          <Redo2 size={16} />
-          Redo
-        </button>
-        <button
-          aria-label="Export JSON"
-          className="btn"
-          disabled={!item.id || dirty}
-          title="Save before exporting"
-          onClick={() => download([item])}
-        >
-          <Download size={16} />
-          <span>
-            Export<span className="tool-detail"> JSON</span>
-          </span>
-        </button>
-        <button
-          aria-label="Import JSON"
-          className="btn"
-          onClick={() => file.current?.click()}
-        >
-          <Upload size={16} />
-          <span>
-            Import<span className="tool-detail"> JSON</span>
-          </span>
-        </button>
-        <input
-          hidden
-          ref={file}
-          aria-label="Scenario JSON file"
-          type="file"
-          accept=".json"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            e.target.value = "";
-            if (f) void perform(() => merge(f));
-          }}
-        />
-        <button
-          aria-label="Delete"
-          className="btn text-rose-800 md:ml-auto"
-          disabled={!item.id}
-          onClick={() => perform(() => remove(item))}
-        >
-          <Trash2 size={16} />
-          Delete
-        </button>
+        <div id="more-tools" popover="auto" className="panel pad m-auto">
+          <h3>Scenario actions</h3>
+          <button
+            popoverTarget="more-tools"
+            popoverTargetAction="hide"
+            className="btn"
+            onClick={() => {
+              patch({ id: undefined, name: item.name + " - copy" });
+              report([]);
+            }}
+          >
+            <Copy size={16} />
+            <span>
+              Duplicate<span className="tool-detail"> scenario</span>
+            </span>
+          </button>
+          <button
+            popoverTarget="more-tools"
+            popoverTargetAction="hide"
+            aria-label="Undo"
+            className="btn btn-ghost"
+            disabled={!past.length}
+            onClick={() => travel(true)}
+          >
+            <Undo2 size={16} />
+            Undo
+          </button>
+          <button
+            popoverTarget="more-tools"
+            popoverTargetAction="hide"
+            aria-label="Redo"
+            className="btn btn-ghost"
+            disabled={!future.length}
+            onClick={() => travel(false)}
+          >
+            <Redo2 size={16} />
+            Redo
+          </button>
+          <button
+            popoverTarget="more-tools"
+            popoverTargetAction="hide"
+            aria-label="Export JSON"
+            className="btn"
+            disabled={!item.id || dirty}
+            title="Save before exporting"
+            onClick={() => download([item])}
+          >
+            <Download size={16} />
+            <span>
+              Export<span className="tool-detail"> JSON</span>
+            </span>
+          </button>
+          <button
+            popoverTarget="more-tools"
+            popoverTargetAction="hide"
+            aria-label="Import JSON"
+            className="btn"
+            onClick={() => file.current?.click()}
+          >
+            <Upload size={16} />
+            <span>
+              Import<span className="tool-detail"> JSON</span>
+            </span>
+          </button>
+          <input
+            hidden
+            ref={file}
+            aria-label="Scenario JSON file"
+            type="file"
+            accept=".json"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) void perform(() => merge(f));
+            }}
+          />
+          <button
+            popoverTarget="more-tools"
+            popoverTargetAction="hide"
+            aria-label="Delete"
+            className="btn text-rose-800 md:ml-auto"
+            disabled={!item.id}
+            onClick={() => perform(() => remove(item))}
+          >
+            <Trash2 size={16} />
+            Delete
+          </button>
+          <p>
+            Ctrl/⌘ + S saves · Ctrl/⌘ + Z undoes · Ctrl/⌘ + Shift + Z redoes
+          </p>
+          <p>Delete removes the selected row outside text fields.</p>
+          <button
+            popoverTarget="more-tools"
+            popoverTargetAction="hide"
+            className="btn btn-sm"
+          >
+            Close
+          </button>
+        </div>
       </fieldset>
       {errors.length > 0 && (
         <p
@@ -424,7 +464,7 @@ export default function ScenarioEditor({
         >
           <fieldset disabled={busy} className="space-y-4 min-w-0">
             <div className="flex justify-between">
-              <h2>{item.id ? "Edit scenario" : "New scenario"}</h2>
+              <h2>Scenario details</h2>
               <button
                 aria-label="New scenario"
                 type="button"
@@ -442,6 +482,7 @@ export default function ScenarioEditor({
                 className="input transition animate-fade-in"
                 aria-invalid={!!issue("name")}
                 aria-describedby={issue("name") ? "name-error" : undefined}
+                placeholder="e.g. Verify order ownership"
                 value={item.name}
                 onChange={(e) => patch({ name: e.target.value })}
               />
@@ -451,6 +492,7 @@ export default function ScenarioEditor({
               Description (optional)
               <textarea
                 className="textarea transition animate-fade-in"
+                placeholder="What should this test catch?"
                 value={item.description}
                 onChange={(e) => patch({ description: e.target.value })}
               />
@@ -460,7 +502,8 @@ export default function ScenarioEditor({
               Steps · {item.steps.length}
             </h2>
             <p className="text-sm text-slate-600">
-              Tests use recorded results and never call the tools again.
+              Enter the recorded result under Observation. Click Run to compare
+              it with the expected verdict without calling any tools.
             </p>
             {item.steps.map((s, i) => {
               function change(key: string, v: string) {
@@ -488,7 +531,10 @@ export default function ScenarioEditor({
                     className="rounded-xl bg-slate-50 border border-slate-200 p-4 grid gap-3 sm:grid-cols-2 min-w-0"
                   >
                     <legend className="font-semibold">
-                      Step {i + 1}{typeof s.action === "string" && s.action.trim() && ` · ${actionLabel(s.action)}`}
+                      Step {i + 1}
+                      {typeof s.action === "string" &&
+                        s.action.trim() &&
+                        ` · ${actionLabel(s.action)}`}
                     </legend>
                     <div className="sm:col-span-2 flex flex-wrap gap-2 items-center">
                       <span
@@ -681,7 +727,9 @@ export default function ScenarioEditor({
                 />
                 {s.name}
               </label>
-              <p className="text-sm">{s.steps.length} steps</p>
+              <p className="text-sm">
+                {s.steps.length} {s.steps.length === 1 ? "step" : "steps"}
+              </p>
               <div className="flex gap-2 flex-wrap">
                 <button
                   aria-label={"Run " + s.name}

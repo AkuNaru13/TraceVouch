@@ -1,5 +1,6 @@
 import {
   Layers,
+  CircleDashed,
   CircleCheck,
   CircleX,
   CircleHelp,
@@ -8,11 +9,11 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 
-import { ruleLabel } from "../scenarios";
+import { traceTitle, ruleLabel } from "../scenarios";
 import ChevronDown from "lucide-react/icons/chevron-down";
 import ListTree from "lucide-react/icons/list-tree";
 import { useState } from "react";
-import type { Trace } from "./TraceViewer";
+import { TraceID, type Trace } from "./TraceViewer";
 export default function Dashboard({
   loading,
   rows,
@@ -43,13 +44,18 @@ export default function Dashboard({
   const matches = rows.filter(
     (t) =>
       !query ||
-      t.name.toLowerCase().includes(query) ||
+      traceTitle(t).toLowerCase().includes(query) ||
       t.id.toLowerCase().includes(query),
   );
-  const counts: Record<string, number> = { pass: 0, fail: 0, unknown: 0 };
-  for (const t of matches) counts[t.result?.verdict ?? "unknown"]++;
+  const counts: Record<string, number> = {
+    pass: 0,
+    fail: 0,
+    unknown: 0,
+    unscored: 0,
+  };
+  for (const t of matches) counts[t.result?.verdict ?? "unscored"]++;
   const visible = filter
-    ? matches.filter((t) => (t.result?.verdict ?? "unknown") === filter)
+    ? matches.filter((t) => (t.result?.verdict ?? "unscored") === filter)
     : matches;
   return (
     <section aria-label="Trace cards" className="space-y-4">
@@ -62,6 +68,7 @@ export default function Dashboard({
                 { value: "pass", label: "Pass", Icon: CircleCheck },
                 { value: "fail", label: "Fail", Icon: CircleX },
                 { value: "unknown", label: "Unknown", Icon: CircleHelp },
+                { value: "unscored", label: "Unscored", Icon: CircleDashed },
               ].map(({ value, label, Icon }) => (
                 <button
                   key={label}
@@ -102,9 +109,18 @@ export default function Dashboard({
           Add trace
         </button>
       </div>
+      {filter === "unknown" && (
+        <p>
+          These checks couldn’t reach a verdict. Open View to inspect missing or
+          masked evidence.
+        </p>
+      )}
+      {filter === "unscored" && (
+        <p>No checks yet. Choose View, then Create assertion.</p>
+      )}
       <div className="trace-rows panel divide-y divide-[var(--line)] empty:hidden">
         {visible.map((t) => {
-          const v = t.result?.verdict ?? "unknown";
+          const v = t.result?.verdict ?? "unscored";
           return (
             <article
               data-verdict={v}
@@ -112,12 +128,22 @@ export default function Dashboard({
               className="flex items-center flex-wrap gap-3 sm:gap-6 px-4 py-4 hover:bg-[var(--soft)] focus-within:bg-[var(--soft)]"
             >
               <div className="min-w-0 w-full sm:w-auto sm:flex-1">
-                <h2 className="!text-base wrap-anywhere">{t.name || t.id}</h2>
-                <p className="text-sm text-slate-600 mt-1">
-                  {t.steps.length} {t.steps.length === 1 ? "step" : "steps"}
-                  {t.name && t.id !== t.name && (
-                    <code className="ml-3 text-xs wrap-anywhere">{t.id}</code>
+                <h2 className="!text-base wrap-anywhere">{traceTitle(t)}</h2>
+                <p className="run-meta text-sm text-slate-600 mt-1">
+                  <span>
+                    {t.steps.length} {t.steps.length === 1 ? "step" : "steps"}
+                  </span>
+                  {typeof t.metadata?.saved_at === "string" && (
+                    <time dateTime={t.metadata.saved_at}>
+                      {new Date(t.metadata.saved_at).toLocaleString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                    </time>
                   )}
+                  {t.name && t.id !== t.name && <TraceID id={t.id} />}
                 </p>
               </div>
               <div className="flex gap-2">
@@ -154,7 +180,7 @@ export default function Dashboard({
                       ))}
                     </ol>
                   ) : (
-                    <p>No assertions recorded.</p>
+                    <p>No checks yet. Open View to add an assertion.</p>
                   )}
                   <button
                     className="btn btn-sm mt-3"

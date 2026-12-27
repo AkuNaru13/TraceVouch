@@ -39,6 +39,9 @@ def main():
         sdk.login(email, password)
         assert sdk.get_me()["email"] == email
         assert sdk.list_my_traces()["items"] == []
+        expect(page.get_by_text("Dismiss guide")).to_be_visible()
+        page.get_by_text("Dismiss guide").click()
+        expect(page.get_by_text("Dismiss guide")).to_be_hidden()
         page.get_by_role("link", name="Scenarios").click()
         page.get_by_role("button", name="Save", exact=True).click()
         expect(page.get_by_role("alert")).to_contain_text("name")
@@ -73,6 +76,7 @@ def main():
         expect(page.get_by_text("Remove row")).to_have_count(1)
         page.keyboard.press("Control+z")
         expect(page.get_by_text("Remove row")).to_have_count(2)
+        page.get_by_text("More actions").click()
         page.get_by_role("button", name="Redo").click()
         expect(page.get_by_text("Remove row")).to_have_count(1)
         page.keyboard.press("Control+s")
@@ -83,6 +87,7 @@ def main():
         page.get_by_role("button", name="Run scenario", exact=True).first.click()
         expect(page.locator("output")).to_contain_text("Expectations matched")
         expect(page.get_by_text("Scenario complete · pass")).to_be_visible()
+        page.get_by_text("More actions").click()
         page.get_by_text("Duplicate scenario").click()
         expect(page.get_by_label("Scenario name")).to_have_value(name + " - copy")
         page.keyboard.press("Control+z")
@@ -106,6 +111,7 @@ def main():
         page.get_by_role("button", name="Batch Run").click()
         expect(page.locator("tbody tr")).to_have_count(2)
         page.once("dialog", lambda dialog: dialog.accept())
+        page.get_by_text("More actions").click()
         page.get_by_role("button", name="Delete", exact=True).click()
         expect(page.locator("output")).to_contain_text("deleted")
         page.get_by_role("link", name="Import trace").click()
@@ -145,8 +151,7 @@ def main():
         assert sdk.validate_trace(
             json.loads(Path("data/demos/order_cancel.json").read_text())
         )["valid"]
-        page.get_by_role("checkbox").uncheck()
-        page.get_by_role("button", name="Save trace").click()
+        page.get_by_role("button", name="Save validated trace").click()
         expect(page.locator("output")).to_have_text("Saved")
         expect(page.get_by_text("Trace imported", exact=True)).to_be_visible()
         page.get_by_role("button", name="Create Scenario from Trace").click()
@@ -178,9 +183,17 @@ def main():
         expect(page.get_by_label("Trace cards").locator("article")).to_have_count(1)
         page.get_by_label("Search traces").fill("")
         page.get_by_label("Trace totals").get_by_role("button", name="Unknown").click()
+        expect(page.get_by_label("Trace cards").locator("article")).to_have_count(0)
+        page.get_by_label("Trace totals").get_by_role("button", name="Unscored").click()
         expect(page.get_by_label("Trace cards").locator("article")).to_have_count(2)
         page.locator("article button").filter(has_text="View").first.click()
         expect(page.get_by_text("Execution timeline")).to_be_visible()
+        expect(page.get_by_text("Back to dashboard")).to_be_visible()
+        page.locator("summary").filter(has_text="Create assertion").click()
+        page.get_by_label("Expected value").fill("Changed")
+        page.get_by_role("button", name="Run checks").click()
+        expect(page.get_by_text("Checks complete · pass")).to_be_visible()
+        assert sdk.get_trace(trace["id"])["result"]["verdict"] == "pass"
         page.get_by_text("Back to dashboard").click()
         page.screenshot(path="build/dashboard.png")
         sdk.run_assertion(
@@ -249,7 +262,7 @@ def main():
             "dialog", lambda dialog: (dialogs.append(dialog.type), dialog.dismiss())
         )
         page.goto(base + "/trace/" + trace["id"])
-        expect(page.get_by_text(literal, exact=True)).to_be_visible()
+        expect(page.locator("article").get_by_text(literal, exact=True)).to_be_visible()
         expect(page.get_by_text("Cancel order", exact=True).first).to_be_visible()
         assert sdk.get_trace(trace["id"])["steps"][1]["action"] == "cancel_order"
         assert not dialogs and not page.locator("main script").count()

@@ -96,6 +96,7 @@ export default function App({ email }: { email: string }) {
   const [t, setTrace] = useState<Trace>();
   const [played, setPlayed] = useState<Trace["steps"]>();
   const [error, setError] = useState("");
+  const [guide, setGuide] = useState(false);
   const [demo, setDemo] = useState("order-cancel");
   const [busy, setBusy] = useState(false);
   const revision = useRef(0);
@@ -141,6 +142,11 @@ export default function App({ email }: { email: string }) {
       active = false;
     };
   }, [timelineId]);
+  function updateScore(id: string, result: Trace["result"]) {
+    const update = (row: Trace) => (row.id === id ? { ...row, result } : row);
+    setRows((rows) => rows.map(update));
+    setTrace((current) => current && update(current));
+  }
   async function run() {
     setBusy(true);
     try {
@@ -235,6 +241,7 @@ export default function App({ email }: { email: string }) {
                 Back to dashboard
               </button>
               <TraceViewer
+                refresh={updateScore}
                 rows={rows}
                 t={rows.find((r) => "/trace/" + r.id === path)}
                 open={(id) => go("/trace/" + id)}
@@ -283,9 +290,57 @@ export default function App({ email }: { email: string }) {
                   </button>
                 </div>
               </div>
+              {connected && (
+                <details
+                  className="panel pad guide"
+                  open={
+                    guide ||
+                    (!rows.length && !sessionStorage.getItem("guide:" + email))
+                  }
+                  onToggle={(e) => {
+                    setGuide(e.currentTarget.open);
+                    if (!e.currentTarget.open)
+                      sessionStorage.setItem("guide:" + email, "dismissed");
+                  }}
+                >
+                  <summary>How to check a trace</summary>
+                  <ol className="list-decimal pl-5 space-y-2 mt-3">
+                    <li>
+                      Select <b>Wrong owner</b> and click <b>Run demo</b> to see
+                      a failed ownership check.
+                    </li>
+                    <li>
+                      Choose <b>View</b> to see why it failed. Open{" "}
+                      <b>Timeline</b> to follow the steps in order.
+                    </li>
+                    <li>
+                      Import and save a recording. Open it and choose{" "}
+                      <b>Create assertion</b> to check a field.
+                    </li>
+                  </ol>
+                  <div className="flex gap-2 flex-wrap mt-3">
+                    <button
+                      className="btn btn-sm"
+                      onClick={() => go("/import")}
+                    >
+                      Go to importer
+                    </button>
+                    <button
+                      className="btn btn-sm"
+                      onClick={() => {
+                        sessionStorage.setItem("guide:" + email, "dismissed");
+                        setGuide(false);
+                      }}
+                    >
+                      Dismiss guide
+                    </button>
+                  </div>
+                </details>
+              )}
               <Dashboard loading={!connected && !error} rows={rows} go={go} />
               {rows.length > 0 && (
                 <TraceViewer
+                  refresh={updateScore}
                   compact
                   rows={rows}
                   t={t}

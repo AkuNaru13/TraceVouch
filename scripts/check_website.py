@@ -50,7 +50,17 @@ with sync_playwright() as pw:
         expect(video).not_to_have_js_property("currentTime", 0)
         assert video.evaluate("v => v.duration > 0 && v.currentTime > 0")
         expect(video.locator("track")).to_have_js_property("readyState", 2)
-        assert video.evaluate("v => v.textTracks[0].cues.length > 0")
+        duration = round(video.evaluate("v => v.duration"))
+        expect(demo.locator("figcaption span").filter(has_text=":")).to_have_text(
+            f"{duration // 60}:{duration % 60:02d}"
+        )
+        assert video.evaluate("""v => {
+            const cues = Array.from(v.textTracks[0].cues);
+            return cues.length > 0 && cues.every((cue, i) =>
+                cue.text.trim() && cue.startTime < cue.endTime &&
+                cue.endTime <= v.duration &&
+                (!i || cues[i-1].endTime <= cue.startTime));
+        }""")
         demo.close()
     for route in ["about.html", "contact.html"]:
         p.goto(url + route)
