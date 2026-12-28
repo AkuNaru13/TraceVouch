@@ -1,3 +1,4 @@
+import { ChartNoAxesColumn, ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../session";
 
@@ -110,13 +111,15 @@ export default function UsagePanel({ refresh }: { refresh: object }) {
     <section className="panel usage-panel" aria-label="Usage and budgets">
       <details>
         <summary>
-          <strong>Usage and budgets</strong>{" "}
+          <ChartNoAxesColumn size={18} />
+          Usage and budgets
           <span>
             {data.month} UTC ·{" "}
             {(total.input_tokens + total.output_tokens).toLocaleString()}{" "}
             {total.partial || data.skipped ? "known tokens" : "tokens"} ·{" "}
             {data.skipped ? "Partial data" : price(total)}
           </span>
+          <ChevronDown size={16} />
         </summary>
         <div className="space-y-4 mt-4">
           <p className="text-sm">

@@ -465,6 +465,12 @@ export default function ScenarioEditor({
         <button className="btn" popoverTarget="more-tools">
           More actions
         </button>
+        <span className="editor-state">
+          {dirty ? "Editing" : item.id ? "Saved" : "Draft"}
+          <span>
+            {item.steps.length} {item.steps.length === 1 ? "step" : "steps"}
+          </span>
+        </span>
         <div id="more-tools" popover="auto" className="panel pad m-auto">
           <h3>Scenario actions</h3>
           <button
@@ -1072,32 +1078,40 @@ export default function ScenarioEditor({
             </div>
           </fieldset>
         </form>
-        <aside className="space-y-3 lg:sticky lg:top-5">
+        <aside className="scenario-library space-y-3 lg:sticky lg:top-5">
           <h2 id="saved-scenarios" tabIndex={-1}>
             <FolderOpen size={19} />
             Saved scenarios · {items.length}
           </h2>
-          <div className="flex gap-2 flex-wrap">
-            <button
-              aria-label={"Batch Run (" + ids.length + ")"}
-              disabled={busy || !ids.length}
-              className="btn btn-sm btn-primary"
-              onClick={() => perform(batch)}
-            >
-              <Play size={14} />
-              Batch Run ({ids.length})
-            </button>
-            <button
-              aria-label="Export selected as JSON"
-              disabled={busy || !ids.length}
-              className="btn btn-sm"
-              onClick={() => download(items.filter((s) => ids.includes(s.id!)))}
-            >
-              <Download size={14} />
-              Export selected as JSON
-            </button>
-          </div>
-          {!items.length && <p>Save a scenario to run it again later.</p>}
+          {items.length > 0 && (
+            <div className="flex gap-2 flex-wrap">
+              <button
+                aria-label={"Batch Run (" + ids.length + ")"}
+                disabled={busy || !ids.length}
+                className="btn btn-sm btn-primary"
+                onClick={() => perform(batch)}
+              >
+                <Play size={14} />
+                Batch Run ({ids.length})
+              </button>
+              <button
+                aria-label="Export selected as JSON"
+                disabled={busy || !ids.length}
+                className="btn btn-sm"
+                onClick={() =>
+                  download(items.filter((s) => ids.includes(s.id!)))
+                }
+              >
+                <Download size={14} />
+                Export selected as JSON
+              </button>
+            </div>
+          )}
+          {!items.length && (
+            <p className="saved-empty">
+              Save a scenario to run it again later.
+            </p>
+          )}
           {items.map((s) => (
             <article
               className="panel saved-case p-4 space-y-2"

@@ -188,3 +188,12 @@ for report metadata. Local checks passed with 271 tests, Edge, themes,
 website checks, both frontend builds, dependency audits, license checks,
 Bandit and five local Semgrep rules. These checks cover synthetic data and
 do not certify production readiness. Release versioning remains separate.
+
+Workspace UI verification
+
+Grouped dashboard guidance and spending controls, aligned editor and import
+panels, and added draft status and step counts. Local tests passed (271,
+including 26 security cases), as did both builds, lint, license inventory,
+dependency audits, Bandit and Semgrep. Local Edge crashed even with an
+isolated HTML form. Run the same authenticated Edge check against Compose
+on the public Linux CI runner as well. Keep the local Edge option intact.

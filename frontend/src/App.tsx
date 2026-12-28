@@ -1,4 +1,6 @@
 import {
+  BookOpen,
+  ChevronDown,
   LayoutDashboard,
   Workflow,
   FileUp,
@@ -308,54 +310,61 @@ export default function App({ email }: { email: string }) {
                 </div>
               </div>
               {connected && (
-                <details
-                  className="panel pad guide"
-                  open={
-                    guide ||
-                    (!rows.length && !sessionStorage.getItem("guide:" + email))
-                  }
-                  onToggle={(e) => {
-                    setGuide(e.currentTarget.open);
-                    if (!e.currentTarget.open)
-                      sessionStorage.setItem("guide:" + email, "dismissed");
-                  }}
-                >
-                  <summary>How to check a trace</summary>
-                  <ol className="list-decimal pl-5 space-y-2 mt-3">
-                    <li>
-                      Click <b>Run demo</b> to see an email agent send a message
-                      it was asked to draft. Compare it with the saved draft
-                      run.
-                    </li>
-                    <li>
-                      Choose <b>View</b> to see why it failed. Open{" "}
-                      <b>Timeline</b> to follow the steps in order.
-                    </li>
-                    <li>
-                      Import and save a recording. Open it and choose{" "}
-                      <b>Create assertion</b> to check a field.
-                    </li>
-                  </ol>
-                  <div className="flex gap-2 flex-wrap mt-3">
-                    <button
-                      className="btn btn-sm"
-                      onClick={() => go("/import")}
-                    >
-                      Go to importer
-                    </button>
-                    <button
-                      className="btn btn-sm"
-                      onClick={() => {
+                <div className="trace-utilities">
+                  <details
+                    className="panel pad guide"
+                    open={
+                      guide ||
+                      (!rows.length &&
+                        !sessionStorage.getItem("guide:" + email))
+                    }
+                    onToggle={(e) => {
+                      setGuide(e.currentTarget.open);
+                      if (!e.currentTarget.open)
                         sessionStorage.setItem("guide:" + email, "dismissed");
-                        setGuide(false);
-                      }}
-                    >
-                      Dismiss guide
-                    </button>
-                  </div>
-                </details>
+                    }}
+                  >
+                    <summary>
+                      <BookOpen size={17} />
+                      How to check a trace
+                      <ChevronDown size={16} />
+                    </summary>
+                    <ol className="list-decimal pl-5 space-y-2 mt-3">
+                      <li>
+                        Click <b>Run demo</b> to see an email agent send a
+                        message it was asked to draft. Compare it with the saved
+                        draft run.
+                      </li>
+                      <li>
+                        Choose <b>View</b> to see why it failed. Open{" "}
+                        <b>Timeline</b> to follow the steps in order.
+                      </li>
+                      <li>
+                        Import and save a recording. Open it and choose{" "}
+                        <b>Create assertion</b> to check a field.
+                      </li>
+                    </ol>
+                    <div className="flex gap-2 flex-wrap mt-3">
+                      <button
+                        className="btn btn-sm"
+                        onClick={() => go("/import")}
+                      >
+                        Go to importer
+                      </button>
+                      <button
+                        className="btn btn-sm"
+                        onClick={() => {
+                          sessionStorage.setItem("guide:" + email, "dismissed");
+                          setGuide(false);
+                        }}
+                      >
+                        Dismiss guide
+                      </button>
+                    </div>
+                  </details>
+                  <UsagePanel refresh={refresh} />
+                </div>
               )}
-              {connected && <UsagePanel refresh={refresh} />}
               <Dashboard key={page?.snapshot} initial={page} go={go} />
               {rows.length > 0 && (
                 <TraceViewer

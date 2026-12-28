@@ -1,3 +1,4 @@
+import { FileJson, Upload } from "lucide-react";
 import TraceWave from "../TraceWave";
 import { actionLabel } from "../scenarios";
 import { notify } from "../notify";
@@ -173,7 +174,10 @@ export default function TraceImporter({
                 Trace {format} <small>Up to 1 MiB</small>
               </span>
               <span className="upload-picker">
-                <span>{file ? "Change file" : "Choose file"}</span>
+                <span>
+                  <Upload size={15} />
+                  {file ? "Change file" : "Choose file"}
+                </span>
                 <span>{file?.name ?? "No file selected"}</span>
               </span>
               <input
@@ -258,7 +262,10 @@ export default function TraceImporter({
         </section>
         {!report && (
           <aside className="sample-preview">
-            <h2>Try a sample trace</h2>
+            <h2>
+              <FileJson size={19} />
+              Try a sample trace
+            </h2>
             <p>
               {csv
                 ? "The publishing agent was asked for a preview. It published the page instead."
@@ -273,11 +280,7 @@ export default function TraceImporter({
                   <span>{i + 1}</span>
                   {label}
                   <code>
-                    {
-                      (csv
-                        ? ["pass", "fail"]
-                        : ["read", "written", "sent"])[i]
-                    }
+                    {(csv ? ["pass", "fail"] : ["read", "written", "sent"])[i]}
                   </code>
                 </li>
               ))}
