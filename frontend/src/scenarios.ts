@@ -13,6 +13,14 @@ export type Api = (
   method?: string,
   body?: unknown,
 ) => Promise<any>;
+export function agentVersion(trace: Pick<Trace, "metadata">): string {
+  const version = trace.metadata?.agent_version;
+  return typeof version === "string" &&
+    /^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,63}$/.test(version)
+    ? version
+    : "";
+}
+
 export function display(x: unknown): string {
   return typeof x === "string" ? x : JSON.stringify(x, null, 2);
 }
@@ -41,7 +49,7 @@ export function imported(trace: Trace): Scenario {
   };
 }
 
-export function traceTitle(t: Trace) {
+export function traceTitle(t: Pick<Trace, "id" | "name">) {
   const demo = /^(order-cancel|wrong-owner|missing-owner)-[a-f0-9]{8}$/.exec(
     t.id,
   )?.[1];

@@ -1,6 +1,9 @@
-import { actionLabel, ruleLabel, traceTitle } from "../scenarios";
+import type { Summary } from "./Dashboard";
+import CaptureSummary from "./CaptureSummary";
+import { agentVersion, actionLabel, ruleLabel, traceTitle } from "../scenarios";
 import { Copy, Check } from "lucide-react";
 import { useState } from "react";
+import { traceReport } from "../traceReport";
 import AssertionBuilder from "./AssertionBuilder";
 export function TraceID({ id }: { id: string }) {
   const [copied, set] = useState(false);
@@ -40,15 +43,21 @@ type Finding = {
   status: string;
   expected: unknown;
   actual: unknown;
-  evidence: { path: string; present: boolean };
+  evidence: {
+    path: string;
+    present: boolean;
+    reason?: string;
+    guidance?: string;
+  };
 };
 export type Trace = {
+  trace_revision?: string;
   id: string;
   name: string;
   steps: Step[];
   metadata?: Record<string, unknown>;
   final_response: unknown;
-  result: null | { verdict: string; results: Finding[] };
+  result: null | { verdict: string; results: Finding[]; guidance?: string };
 };
 const conditionLabels: Record<string, string> = {
   eq: "equal to",
@@ -76,16 +85,23 @@ function download(t: Trace, format: string) {
     "error",
   ] as const;
   const body =
-    format === "json"
-      ? JSON.stringify(t, null, 2)
-      : [
-          fields.join(","),
-          ...t.steps.map((s) => fields.map((f) => csv(s[f])).join(",")),
-        ].join("\r\n");
+    format === "html"
+      ? traceReport(t)
+      : format === "json"
+        ? JSON.stringify({ ...t, trace_revision: undefined }, null, 2)
+        : [
+            fields.join(","),
+            ...t.steps.map((s) => fields.map((f) => csv(s[f])).join(",")),
+          ].join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
     new Blob([body], {
-      type: format === "json" ? "application/json" : "text/csv",
+      type:
+        format === "html"
+          ? "text/html;charset=utf-8"
+          : format === "json"
+            ? "application/json"
+            : "text/csv",
     }),
   );
   a.download = t.id + "." + format;
@@ -96,19 +112,16 @@ export default function TraceViewer({
   rows,
   t,
   open,
-  replay,
-  played,
   refresh,
   compact = false,
 }: {
-  refresh: (id: string, result: Trace["result"]) => void;
+  refresh: (snapshot: Trace, result: Trace["result"]) => void;
   compact?: boolean;
-  rows: Trace[];
+  rows: Summary[];
   t?: Trace;
   open: (id: string) => void;
-  replay: () => void;
-  played?: Step[];
 }) {
+  const [played, replay] = useState<Step[]>();
   return (
     <div
       className={
@@ -166,14 +179,31 @@ export default function TraceViewer({
             <div className="flex flex-wrap gap-2 items-center">
               <h2 className="mr-auto wrap-anywhere">{traceTitle(t)}</h2>
               {badge(t.result?.verdict)}
+              {agentVersion(t) && (
+                <span className="text-sm wrap-anywhere">
+                  Agent version {agentVersion(t)}
+                </span>
+              )}
+              {t.metadata?.source === "otlp" && (
+                <span className="text-sm">OpenTelemetry</span>
+              )}
+              {t.metadata?.source === "openai_agents" && (
+                <span className="text-sm">OpenAI Agents SDK</span>
+              )}
+              {t.metadata?.source === "langchain" && (
+                <span className="text-sm">LangChain</span>
+              )}
+              {t.metadata?.source === "langgraph" && (
+                <span className="text-sm">LangGraph</span>
+              )}
               <button
                 aria-label="Replay"
                 className="btn btn-sm"
-                onClick={replay}
+                onClick={() => replay(t.steps)}
               >
                 Replay
               </button>
-              {["json", "csv"].map((f) => (
+              {["json", "csv", "html"].map((f) => (
                 <button
                   aria-label={"Download " + f}
                   key={f}
@@ -186,13 +216,18 @@ export default function TraceViewer({
             </div>
             <TraceID key={"copy-" + t.id} id={t.id} />
             <h3 className="font-bold mt-7 mb-2">Assertions</h3>
+            {t.result?.guidance && <p>{t.result.guidance}</p>}
             {!t.result && (
               <p>
                 No checks yet. Choose a recorded field and set the value you
                 expected.
               </p>
             )}
-            <AssertionBuilder key={t.id} trace={t} refresh={refresh} />
+            <AssertionBuilder
+              key={t.id + t.trace_revision}
+              trace={t}
+              refresh={refresh}
+            />
             {t.result?.results.map((r, i) => (
               <div className="border-t border-slate-200 py-3" key={i}>
                 {badge(r.status)} <code>{r.evidence.path}</code>
@@ -206,9 +241,10 @@ export default function TraceViewer({
                 </pre>
                 {r.status === "unknown" && (
                   <p>
-                    {!r.evidence.present
-                      ? "The recording lacks this field. Check the step and field name."
-                      : "The value may be masked or incompatible with this check. Review the recorded type."}
+                    {r.evidence.guidance ??
+                      (!r.evidence.present
+                        ? "The recording lacks this field. Check the step and field name."
+                        : "The value may be masked or incompatible with this check. Review the recorded type.")}
                   </p>
                 )}
                 {r.status === "fail" && (
@@ -233,11 +269,11 @@ export default function TraceViewer({
               </div>
             ))}
             <h3 className="font-bold my-4">
-              {played
+              {played === t.steps
                 ? "Recorded replay · no tools executed"
                 : "Execution timeline"}
             </h3>
-            {(played ?? t.steps).map((s, i) => (
+            {t.steps.map((s, i) => (
               <article
                 key={s.id}
                 className="border-l-2 border-indigo-200 pl-4 pb-5"
@@ -248,6 +284,7 @@ export default function TraceViewer({
                 <pre className="font-semibold my-1">
                   {actionLabel(s.action)}
                 </pre>
+                <CaptureSummary observation={s.observation} />
                 <pre>{JSON.stringify(s.observation)}</pre>
                 {s.error && <pre className="fail">{s.error}</pre>}
               </article>

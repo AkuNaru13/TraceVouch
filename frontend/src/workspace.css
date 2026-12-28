@@ -634,3 +634,25 @@
  .workspace .trace-rows .copy-id code {font-size:.69rem}
  .workspace .trace-rows .copy-id {gap:.2rem}
 }
+
+.call-tree {max-height:22rem;overflow:auto;padding:4px}
+.call-tree li {border-inline-start:2px solid var(--line);padding:10px 12px;display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap}
+.call-tree li > div:first-child {flex:1 1 12rem;min-width:0}
+.call-tree li[data-active=true] {background:var(--soft);border-color:var(--focus)}
+.call-tree li button {margin-inline-start:auto}
+
+.usage-panel {padding: .9rem 1.2rem; min-width:0;overflow-wrap:anywhere}
+.usage-panel summary {cursor:pointer}
+.usage-panel summary span {color:var(--secondary);font-size:.88rem;margin-left:.65rem}
+.usage-panel :is(label,fieldset){min-width:0}
+.usage-panel label {display:grid;gap:6px;flex:1 1 144px;font-size:.87rem;font-weight:600}
+.usage-panel label:first-child {flex-grow:2}
+.usage-panel :is(input,select){width:100%;min-width:0}
+.usage-table {overflow-x:auto}
+.usage-table table{width:100%;font-size:.87rem;text-align:right;white-space:nowrap}
+.usage-table :is(th,td){padding:10px;border-bottom:1px solid var(--line)}
+.usage-table th:first-child{text-align:left;max-width:16rem;white-space:normal}
+.usage-table tbody tr:last-child {background:var(--soft);font-weight:650}
+.usage-panel button[aria-pressed=true]{background:var(--selected);border-color:var(--focus)}
+.usage-panel output{display:block;padding:.5rem;margin-top:.5rem;border-radius:8px}
+@media(max-width:640px){.usage-panel summary span{display:block;margin:.45rem 0 0}}

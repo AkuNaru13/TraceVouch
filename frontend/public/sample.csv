@@ -1,3 +1,3 @@
 step_id,agent_name,action,observation,expected_verdict
-owner,Orders,Verify ownership,pass,pass
-cancel,Orders,Cancel order,fail,pass
+read,Publishing,Load page,pass,pass
+publish,Publishing,Publish page,fail,pass

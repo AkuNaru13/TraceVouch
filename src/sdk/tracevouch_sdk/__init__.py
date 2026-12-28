@@ -3,7 +3,9 @@
 
 """Keep CSV helpers usable in the API image without HTTPX installed."""
 
-__all__ = ["TraceVouchClient"]
+from .capture import CaptureProfile
+
+__all__ = ["CaptureProfile", "TraceVouchClient"]
 
 
 def __getattr__(name):

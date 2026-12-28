@@ -4,9 +4,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends gcc libsqlite3-
     && useradd --uid 10001 --no-create-home appuser
 WORKDIR /build
 COPY requirements.txt src/sdk/pyproject.toml ./
-RUN pip wheel --no-cache-dir -c requirements.txt -w /wheels fastapi uvicorn regex bcrypt pyjwt email-validator \
+RUN pip wheel --no-cache-dir -c requirements.txt -w /wheels fastapi uvicorn regex bcrypt pyjwt email-validator opentelemetry-proto \
     && pip install --no-index --find-links=/wheels --no-compile --no-cache-dir \
-       -c requirements.txt fastapi uvicorn regex bcrypt pyjwt email-validator \
+       -c requirements.txt fastapi uvicorn regex bcrypt pyjwt email-validator opentelemetry-proto \
     && python -m pip uninstall -y pip
 
 FROM python:3.13-slim AS runtime

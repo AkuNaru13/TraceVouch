@@ -10,6 +10,9 @@ license = "MIT"
 dependencies = ["httpx>=0.27"]
 
 [project.optional-dependencies]
+openai-agents = ["openai-agents>=0.30,<0.31"]
+langchain = ["langchain-core>=1,<2"]
+langgraph = ["langchain-core>=1,<2", "langgraph>=1,<2"]
 sdk = ["httpx>=0.27"]
 
 [tool.setuptools]

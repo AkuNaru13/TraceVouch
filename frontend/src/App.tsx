@@ -11,9 +11,10 @@ import "./workspace.css";
 import { flushSync } from "react-dom";
 import { notify } from "./notify";
 import logo from "./assets/logo/tracevouch.svg";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import ThemeToggle from "./ThemeToggle";
 
+import UsagePanel from "./pages/UsagePanel";
 import TraceViewer, { type Trace } from "./pages/TraceViewer";
 import type { Scenario } from "./scenarios";
 import { api } from "./session";
@@ -24,13 +25,11 @@ const TraceImporter = lazy(() => import("./pages/TraceImporter"));
 const VisualDiff = lazy(() => import("./pages/VisualDiff"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const TraceTimeline = lazy(() => import("./pages/TraceTimeline"));
-async function historyRows() {
-  const rows: Trace[] = [];
-  for (;;) {
-    const page = await api("/traces/my?limit=100&offset=" + rows.length);
-    rows.push(...page.items);
-    if (!page.has_more) return rows;
-  }
+import type { HistoryPage } from "./pages/Dashboard";
+async function historyRows(cursor?: string): Promise<HistoryPage> {
+  return api(
+    "/dashboard/traces?limit=20" + (cursor ? "&cursor=" + cursor : ""),
+  );
 }
 function currentPath() {
   if (location.pathname === "/dashboard") return "/";
@@ -53,7 +52,7 @@ export default function App({ email }: { email: string }) {
   const [path, route] = useState(currentPath);
   const timelineId = /^\/timeline\/([a-zA-Z0-9_-]{1,100})\/?$/.exec(path)?.[1];
   const [draft, prepare] = useState<Scenario>();
-  const [connected, ready] = useState(false);
+
   function go(to: string, item?: Scenario) {
     if (
       document.querySelector("[data-unsaved]") &&
@@ -64,10 +63,8 @@ export default function App({ email }: { email: string }) {
       history.pushState(null, "", to);
       prepare(item);
       route(to);
-      if (to.startsWith("/trace/")) void open(to.slice(7));
+
       window.scrollTo(0, 0);
-      if (!timelineId && (to === "/" || to === "/diff"))
-        void open(undefined, true);
     });
   }
   function create(item: Scenario) {
@@ -84,88 +81,91 @@ export default function App({ email }: { email: string }) {
       }
       changePage(() => {
         route(currentPath());
-        if (location.pathname.startsWith("/trace/"))
-          void open(location.pathname.slice(7));
+
         prepare(undefined);
       });
     }
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
   }, []);
-  const [rows, setRows] = useState<Trace[]>([]);
+  const [page, setPage] = useState<HistoryPage>();
+  const rows = page?.items ?? [];
+  const [refresh, reload] = useState<{ id?: string }>({});
+  const connected = Boolean(page);
   const [t, setTrace] = useState<Trace>();
-  const [played, setPlayed] = useState<Trace["steps"]>();
   const [error, setError] = useState("");
   const [guide, setGuide] = useState(false);
-  const [demo, setDemo] = useState("order-cancel");
+  const [demo, setDemo] = useState("email-sent");
   const [busy, setBusy] = useState(false);
-  const revision = useRef(0);
-  async function open(id?: string, refresh = false) {
-    const seq = ++revision.current;
-
-    try {
-      if (refresh) {
-        ready(false);
-        const data: Trace[] = await historyRows();
-        if (seq !== revision.current) return;
-        setRows(data);
-        ready(true);
-        id = id ?? data[0]?.id;
-      }
-      const trace = id ? await api("/traces/by-id/" + id) : undefined;
-      if (seq === revision.current) {
-        setError("");
-        setPlayed(undefined);
-        setTrace(trace);
-      }
-    } catch (e) {
-      setError(String(e));
-    }
-  }
   useEffect(() => {
-    if (timelineId) return;
-    const seq = ++revision.current;
+    if (path !== "/" && path !== "/diff" && !path.startsWith("/trace/")) return;
     let active = true;
     historyRows()
-      .then((data: Trace[]) => {
-        if (!active || seq !== revision.current) return;
-        setRows(data);
-        ready(true);
-        setTrace(
-          data.find((t) => location.pathname === "/trace/" + t.id) ?? data[0],
-        );
+      .then(async (data) => {
+        if (!active) return;
+        const id = path.startsWith("/trace/")
+          ? path.slice(7)
+          : path === "/"
+            ? (data.items.find((r) => r.id === refresh.id)?.id ??
+              data.items[0]?.id)
+            : undefined;
+        const trace = id
+          ? await api("/traces/by-id/" + id + "?with_revision=true")
+          : undefined;
+        if (active) {
+          setPage(data);
+          setTrace(trace);
+          setError("");
+        }
       })
       .catch((e) => {
-        if (active && seq === revision.current) setError(String(e));
+        if (active) setError(String(e));
       });
     return () => {
       active = false;
     };
-  }, [timelineId]);
-  function updateScore(id: string, result: Trace["result"]) {
-    const update = (row: Trace) => (row.id === id ? { ...row, result } : row);
-    setRows((rows) => rows.map(update));
-    setTrace((current) => current && update(current));
+  }, [path, refresh]);
+  async function more() {
+    const before = page;
+    try {
+      if (!before?.next_cursor) return;
+      const next = await historyRows(before.next_cursor);
+      setPage((prev) =>
+        prev === before
+          ? {
+              ...next,
+              items: [
+                ...new Map(
+                  [...rows, ...next.items].map((row) => [row.id, row]),
+                ).values(),
+              ],
+            }
+          : prev,
+      );
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+  const canLoad = Boolean(page?.next_cursor);
+  function updateScore(snapshot: Trace, result: Trace["result"]) {
+    setTrace((current) =>
+      current?.id === snapshot.id &&
+      current?.trace_revision === snapshot.trace_revision
+        ? { ...snapshot, result }
+        : current,
+    );
+    reload({ id: snapshot.id });
   }
   async function run() {
     setBusy(true);
     try {
       const result = await api("/scenarios/" + demo + "/run", "POST");
-      await open(result.id, true);
+      reload({ id: result.id });
       notify("Scenario complete · " + result.verdict);
     } catch (e) {
       setError(String(e));
     } finally {
       setBusy(false);
-    }
-  }
-  async function replay() {
-    const seq = revision.current;
-    try {
-      const steps = await api("/traces/" + t?.id + "/replay", "POST");
-      if (seq === revision.current) setPlayed(steps);
-    } catch (e) {
-      setError(String(e));
     }
   }
   return (
@@ -222,7 +222,7 @@ export default function App({ email }: { email: string }) {
             {error}
           </p>
         )}
-        {(timelineId || connected || path === "/" || path === "/dashboard") &&
+        {(path !== "/diff" || connected) &&
           (timelineId ? (
             <Suspense fallback={<p>Loading timeline…</p>}>
               <TraceTimeline
@@ -240,13 +240,16 @@ export default function App({ email }: { email: string }) {
               >
                 Back to dashboard
               </button>
+              {canLoad && (
+                <button className="btn" onClick={more}>
+                  Load older traces
+                </button>
+              )}
               <TraceViewer
                 refresh={updateScore}
                 rows={rows}
-                t={rows.find((r) => "/trace/" + r.id === path)}
+                t={t && "/trace/" + t.id === path ? t : undefined}
                 open={(id) => go("/trace/" + id)}
-                played={played}
-                replay={replay}
               />
             </>
           ) : path === "/scenarios" ? (
@@ -254,7 +257,14 @@ export default function App({ email }: { email: string }) {
           ) : path === "/import" ? (
             <TraceImporter api={api} create={create} />
           ) : path === "/diff" ? (
-            <VisualDiff api={api} rows={rows} create={create} />
+            <>
+              {canLoad && (
+                <button className="btn" onClick={more}>
+                  Load older traces
+                </button>
+              )}
+              <VisualDiff api={api} rows={rows} create={create} />
+            </>
           ) : (
             <>
               <div className="work-banner">
@@ -267,9 +277,16 @@ export default function App({ email }: { email: string }) {
                     value={demo}
                     onChange={(e) => setDemo(e.target.value)}
                   >
-                    <option value="order-cancel">Order cancellation</option>
-                    <option value="wrong-owner">Wrong owner</option>
-                    <option value="missing-owner">Missing evidence</option>
+                    <option value="email-sent">
+                      Email · Sent instead of drafted
+                    </option>
+                    <option value="email-draft">Email · Saved draft</option>
+                    <option value="page-published">
+                      Web · Published instead of previewed
+                    </option>
+                    <option value="code-approval">
+                      Code · Missing approval evidence
+                    </option>
                   </select>
                   <button
                     aria-label="Run demo"
@@ -283,7 +300,7 @@ export default function App({ email }: { email: string }) {
                   <button
                     aria-label="Refresh"
                     className="btn"
-                    onClick={() => open(undefined, true)}
+                    onClick={() => reload({})}
                   >
                     <RefreshCw size={15} />
                     Refresh
@@ -306,8 +323,9 @@ export default function App({ email }: { email: string }) {
                   <summary>How to check a trace</summary>
                   <ol className="list-decimal pl-5 space-y-2 mt-3">
                     <li>
-                      Select <b>Wrong owner</b> and click <b>Run demo</b> to see
-                      a failed ownership check.
+                      Click <b>Run demo</b> to see an email agent send a message
+                      it was asked to draft. Compare it with the saved draft
+                      run.
                     </li>
                     <li>
                       Choose <b>View</b> to see why it failed. Open{" "}
@@ -337,16 +355,15 @@ export default function App({ email }: { email: string }) {
                   </div>
                 </details>
               )}
-              <Dashboard loading={!connected && !error} rows={rows} go={go} />
+              {connected && <UsagePanel refresh={refresh} />}
+              <Dashboard key={page?.snapshot} initial={page} go={go} />
               {rows.length > 0 && (
                 <TraceViewer
                   refresh={updateScore}
                   compact
                   rows={rows}
                   t={t}
-                  open={open}
-                  played={played}
-                  replay={replay}
+                  open={(id) => go("/trace/" + id)}
                 />
               )}
             </>

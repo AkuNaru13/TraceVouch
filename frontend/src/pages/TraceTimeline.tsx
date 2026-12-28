@@ -1,5 +1,7 @@
+import AgentSpans from "./AgentSpans";
 import { depth } from "../depth";
-import { actionLabel, ruleLabel } from "../scenarios";
+import CaptureSummary from "./CaptureSummary";
+import { agentVersion, actionLabel, ruleLabel } from "../scenarios";
 import { useEffect, useRef, useState } from "react";
 import ArrowLeft from "lucide-react/icons/arrow-left";
 import ArrowRight from "lucide-react/icons/arrow-right";
@@ -65,11 +67,9 @@ export default function TraceTimeline({
   useEffect(() => {
     let active = true;
     const path = "/traces/" + encodeURIComponent(id);
-    Promise.all([
-      api(id === "my" ? "/traces/by-id/my" : path),
-      api(path + "/visualize"),
-    ])
-      .then(([trace, timeline]) => {
+    api(path + "/visualize?include_trace=true")
+      .then((timeline) => {
+        const trace = timeline.trace;
         if (active) {
           const steps: TimelineStep[] = timeline.positions.map(
             ({ id, verdict }: TimelineStep, index: number) => ({
@@ -131,6 +131,11 @@ export default function TraceTimeline({
         )}
       </div>
       <h1>{data?.trace.name || id}</h1>
+      {data && agentVersion(data.trace) && (
+        <p className="wrap-anywhere">
+          Agent version {agentVersion(data.trace)}
+        </p>
+      )}
       {error ? (
         <p role="alert">Check the trace ID and your workspace.</p>
       ) : !data ? (
@@ -139,6 +144,7 @@ export default function TraceTimeline({
         <p>No steps recorded.</p>
       ) : (
         <>
+          <AgentSpans trace={data.trace} active={active} seek={seek} />
           <div className="timeline-layout">
             <section
               className="panel pad step-detail"
@@ -210,9 +216,13 @@ export default function TraceTimeline({
                             : "Missing"}
                         </pre>
                       </div>
+                      {r.evidence.guidance && (
+                        <p className="col-span-full">{r.evidence.guidance}</p>
+                      )}
                     </div>
                   ))}
                   <h3 className="mt-5 font-semibold">Observation</h3>
+                  <CaptureSummary observation={step.observation} />
                   <pre className="mt-2">{display(step.observation)}</pre>
                   {step.error && <p className="fail">{step.error}</p>}
                 </div>

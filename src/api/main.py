@@ -12,23 +12,25 @@ from typing import Annotated, Any
 from uuid import uuid4
 
 from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Path as FastPath
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from src.api import auth
 from src.sdk.tracevouch_sdk.csv_import import parse_csv
-from src.tracevouch import __version__, demo_agent, editor, storage
-from src.tracevouch.assertions import evaluate, lookup
+from src.tracevouch import __version__, demo_agent, editor, otlp, storage, usage
+from src.tracevouch.assertions import evaluate, target_step
 from src.tracevouch.auth import verify_api_key
 from src.tracevouch.editor import Scenario
 from src.tracevouch.execution import execute_trace
 from src.tracevouch.models import Trace, redact_secrets
-from src.tracevouch.replay import replay_trace
+from src.tracevouch.replay import compare_with_baseline, replay_trace
 from src.tracevouch.scenario import ScenarioMismatchError, run_scenario
 
 app = FastAPI(title="TraceVouch", version=__version__, docs_url=None, redoc_url=None)
@@ -130,6 +132,7 @@ async def guard(request: Request, call_next):
         if (
             body
             and mime != "application/json"
+            and not (request.url.path == "/v1/traces" and mime == otlp.PROTO)
             and not (report and mime == "application/csp-report")
         ):
             return JSONResponse({"detail": "Expected JSON"}, 415)
@@ -229,13 +232,61 @@ def me(user: Annotated[auth.User, Depends(auth.get_current_user)]):
 private = [Depends(auth.get_current_user)]
 
 
+@protected.post("/v1/traces", dependencies=private, response_class=Response)
+async def export_traces(request: Request):
+    media = request.headers.get("content-type", "").split(";")[0].strip()
+    encoding = request.headers.get("content-encoding", "identity").lower()
+    if media not in ("application/json", otlp.PROTO) or encoding not in (
+        "identity",
+        "gzip",
+    ):
+        raise HTTPException(415, "Expected OTLP JSON or Protobuf with optional gzip")
+    try:
+        export = await run_in_threadpool(
+            otlp.decode, await request.body(), media == otlp.PROTO, encoding == "gzip"
+        )
+        await run_in_threadpool(otlp.ingest, export)
+    except OverflowError:
+        raise HTTPException(413, "OTLP export exceeds size or span limit")
+    except (ValueError, IntegrityError):
+        raise HTTPException(400, "Invalid or conflicting OTLP trace export")
+    return Response(content=b"" if media == otlp.PROTO else b"{}", media_type=media)
+
+
+@protected.get("/usage", dependencies=private)
+def usage_summary():
+    return usage.summary()
+
+
+@protected.put("/usage/budget", dependencies=private)
+def configure_budget(budget: usage.Budget):
+    usage.configure(budget)
+    return usage.summary()
+
+
+@protected.get("/dashboard/traces", dependencies=private)
+def dashboard(
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    q: str = "",
+    version: str = "*",
+    verdict: str = "",
+    cursor: Annotated[str | None, Query(pattern=r"^[0-9]{1,18}\.[0-9]{1,18}$")] = None,
+):
+    if cursor and offset:
+        raise HTTPException(422, "Use cursor or offset, not both")
+    return storage.dashboard(limit, offset, q, version, verdict, cursor)
+
+
 @protected.get("/traces/my", dependencies=private)
-def mine(limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0)):
-    rows = storage.list_traces(limit + 1, offset)
+def mine(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    with_revision: bool = False,
+):
+    rows = storage.scored_traces(limit + 1, offset, with_revision)
     return {
-        "items": [
-            dict(t.model_dump(), result=storage.latest(t.id)) for t in rows[:limit]
-        ],
+        "items": rows[:limit],
         "has_more": len(rows) > limit,
     }
 
@@ -248,23 +299,17 @@ def my_scenarios(limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge
 
 @protected.get("/traces/{id}/visualize", dependencies=private)
 @protected.post("/traces/{id}/visualize", dependencies=private)
-def visualize(id: str):
-    steps = load(id)["steps"]
-    findings = (storage.latest(id) or {}).get("results", [])
+def visualize(id: str, include_trace: bool = False):
+    trace = get(id)
+    steps = trace["steps"]
+    findings = (trace["result"] or {}).get("results", [])
     positions = []
 
     by_step = {}
     for finding in findings:
-        parts = (
-            str(finding["evidence"]["path"])
-            .replace("[", ".")
-            .replace("]", "")
-            .split(".")
-        )
-        if len(parts) >= 2 and parts[0] == "steps":
-            target = lookup(steps, parts[1])
-            if isinstance(target, dict):
-                by_step.setdefault(target["id"], []).append(finding["status"])
+        target = target_step(trace, finding.get("rule") or finding["evidence"])
+        if isinstance(target, dict):
+            by_step.setdefault(target["id"], []).append(finding["status"])
     for i, step in enumerate(steps):
         statuses = by_step.get(step["id"], [])
         verdict = (
@@ -275,7 +320,7 @@ def visualize(id: str):
             else "unknown"
         )
         positions.append({"id": step["id"], "z": i, "verdict": verdict})
-    return {"positions": positions}
+    return {"positions": positions, **({"trace": trace} if include_trace else {})}
 
 
 def load(id):
@@ -289,6 +334,7 @@ def inspect_trace(payload):
     if not isinstance(payload, dict) or payload.get("allow_empty"):
         raise ValueError("Expected a trace object with at least one step")
     trace = Trace.model_validate(redact_secrets(payload))
+    list(usage.calls(trace.metadata))
     execute_trace(trace)
     return trace
 
@@ -343,20 +389,29 @@ def upload(trace: dict):
 
 @protected.get("/traces")
 def traces():
-    return [
-        dict(t.model_dump(), result=storage.latest(t.id)) for t in storage.list_traces()
-    ]
+    return storage.scored_traces()
 
 
 @protected.get("/traces/by-id/{id}")
 @protected.get("/traces/{id}")
-def get(id: str):
-    return dict(load(id), result=storage.latest(id))
+def get(id: str, with_revision: bool = False):
+    trace = storage.scored_trace(id, with_revision)
+    if trace is None:
+        raise HTTPException(404, "Unknown trace")
+    return trace
 
 
 @protected.post("/traces/{id}/assert")
 def check(id: str, body: dict | list[dict]):
-    trace = load(id)
+    trace = storage.get_trace(id)
+    if trace is None:
+        raise HTTPException(404, "Unknown trace")
+    revision = storage.trace_revision(trace)
+    conflict = (
+        "The trace changed. Reload it and review the steps before rerunning checks."
+    )
+    if isinstance(body, dict) and body.get("trace_revision", revision) != revision:
+        raise HTTPException(409, conflict)
     rules = body.get("rules") if isinstance(body, dict) else body
     if (
         not isinstance(rules, list)
@@ -364,9 +419,25 @@ def check(id: str, body: dict | list[dict]):
         or not all(isinstance(r, dict) for r in rules)
     ):
         raise HTTPException(422, "Invalid rules")
-    result = evaluate(trace, rules)
-    storage.save_result(id, result)
+    result = evaluate(trace.model_dump(), rules)
+    if not storage.save_result(id, result, revision=revision):
+        raise HTTPException(409, conflict)
     return result
+
+
+@protected.get("/traces/{baseline_id}/compare/{candidate_id}")
+def compare_traces(baseline_id: str, candidate_id: str):
+    first, second = storage.trace_pair(baseline_id, candidate_id)
+    if first is None or second is None:
+        raise HTTPException(404, "Unknown trace")
+    baseline, candidate = first.model_dump(), second.model_dump()
+    return {
+        "baseline_revision": storage.trace_revision(first),
+        "candidate_revision": storage.trace_revision(second),
+        "baseline": baseline,
+        "candidate": candidate,
+        "comparison": compare_with_baseline(candidate, baseline),
+    }
 
 
 @protected.post("/traces/{id}/replay")
@@ -374,12 +445,26 @@ def replay(id: str):
     return replay_trace(load(id))
 
 
+@app.exception_handler(editor.RevisionConflict)
+async def revision_conflict(request, exc):
+    return JSONResponse(
+        {
+            "detail": "Scenario changed. Export any unsaved edits, then reload and review the latest revision."
+        },
+        409,
+    )
+
+
+ExpectedRevision = Annotated[int | None, Query(ge=1, le=2147483647)]
+
+
 @protected.get("/scenarios")
 def scenarios(
     limit: Annotated[int | None, Query(ge=1)] = None,
     offset: Annotated[int, Query(ge=0)] = 0,
-) -> list[Scenario]:
-    return editor.list_all(limit, offset)
+    with_revision: bool = False,
+):
+    return editor.list_all(limit, offset, with_revision)
 
 
 @protected.get("/scenarios/{id}")
@@ -388,6 +473,86 @@ def get_scenario(id: str) -> Scenario:
     if item is None:
         raise HTTPException(404, "Unknown scenario")
     return item
+
+
+@protected.get("/scenarios/{id}/baseline")
+def scenario_baseline(id: str):
+    if editor.get(id) is None:
+        raise HTTPException(404, "Unknown scenario")
+    return editor.baseline(id)
+
+
+@protected.put("/scenarios/{id}/baseline")
+def set_scenario_baseline(
+    id: str,
+    run_id: Annotated[str, Body(embed=True, min_length=1)],
+    previous: Annotated[str | None, Body(embed=True)] = None,
+):
+    try:
+        return editor.change_baseline(id, run_id, previous)
+    except LookupError:
+        raise HTTPException(404, "Unknown run") from None
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+
+
+@protected.delete("/scenarios/{id}/baseline", status_code=204)
+def clear_scenario_baseline(id: str, run_id: str):
+    try:
+        editor.change_baseline(id, None, run_id)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+
+
+@protected.get("/scenarios/{id}/runs")
+def scenario_runs(
+    id: str,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0, le=2147483647)] = 0,
+):
+    rows = editor.run_history(id, limit, offset)
+    if not rows and editor.get(id) is None:
+        raise HTTPException(404, "Unknown scenario")
+    return rows
+
+
+@protected.get("/scenarios/{id}/runs/{run_id}")
+def scenario_run(id: str, run_id: str):
+    report = editor.get_run(id, run_id)
+    if report is None:
+        raise HTTPException(404, "Unknown run")
+    return report
+
+
+@protected.get("/scenarios/{id}/revisions")
+def scenario_revisions(
+    id: str,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0, le=2147483647)] = 0,
+):
+    rows = editor.revisions(id, limit, offset)
+    if not rows and not editor.get(id):
+        raise HTTPException(404, "Unknown scenario")
+    return rows
+
+
+Revision = Annotated[int, FastPath(ge=1, le=2147483647)]
+
+
+@protected.get("/scenarios/{id}/revisions/{revision}")
+def scenario_revision(id: str, revision: Revision):
+    version = editor.snapshot(id, revision)
+    if not version:
+        raise HTTPException(404, "Unknown scenario revision")
+    return version
+
+
+@protected.post("/scenarios/{id}/revisions/{revision}/run")
+def run_revision(id: str, revision: Revision):
+    result = editor.run(id, revision)
+    if not result:
+        raise HTTPException(404, "Unknown scenario revision")
+    return result
 
 
 def validation_errors(exc: ValidationError):
@@ -413,7 +578,6 @@ def import_scenarios(payload: list[Any]):
     for index, record in enumerate(payload, 1):
         try:
             item = Scenario.model_validate(record)
-            item.id = uuid4().hex
             created.append(editor.save(item, create=True))
         except ValidationError as exc:
             errors.extend(f"Item {index} · {msg}" for msg in validation_errors(exc))
@@ -423,19 +587,21 @@ def import_scenarios(payload: list[Any]):
 
 
 @protected.post("/scenarios/run")
-def run_scenarios(ids: Annotated[list[str], Body(embed=True, max_length=500)]):
-    results = []
-    for id in ids:
-        report = editor.run(id)
-        if report is None:
-            raise HTTPException(404, "Unknown scenario")
-        results.append({"id": id, "verdict": report["verdict"]})
+def run_scenarios(
+    ids: Annotated[list[str], Body(embed=True, max_length=500)],
+    revisions: Annotated[dict[str, int] | None, Body()] = None,
+):
+    if revisions is not None and set(revisions) != set(ids):
+        raise HTTPException(422, "Supply a revision for each selected scenario")
+    results = editor.run_batch(ids, revisions)
+    if results is None:
+        raise HTTPException(404, "Unknown scenario")
     return {"results": results}
 
 
-def persist(item, create):
+def persist(item, create, expected_revision=None):
     try:
-        saved = editor.save(item, create=create)
+        saved = editor.save(item, create=create, expected_revision=expected_revision)
     except IntegrityError:
         raise HTTPException(409, "Scenario name already exists")
     if not saved:
@@ -445,29 +611,32 @@ def persist(item, create):
 
 @protected.post("/scenarios", status_code=201)
 def create_scenario(item: Scenario) -> Scenario:
-    item.id = uuid4().hex
     return persist(item, True)
 
 
 @protected.put("/scenarios/{id}")
-def update_scenario(id: str, item: Scenario) -> Scenario:
+def update_scenario(
+    id: str, item: Scenario, expected_revision: ExpectedRevision = None
+):
     if "id" in item.model_fields_set and item.id != id:
         raise HTTPException(422, "Scenario ID mismatch")
     item.id = id
-    return persist(item, False)
+    return persist(item, False, expected_revision)
 
 
 @protected.delete("/scenarios/{id}", status_code=204)
-def delete_scenario(id: str):
-    if not editor.remove(id):
+def delete_scenario(id: str, expected_revision: ExpectedRevision = None):
+    if not editor.remove(id, expected_revision):
         raise HTTPException(404, "Unknown scenario")
 
 
 @protected.post("/scenarios/{id}/run")
-def scenario(id: str, case: dict | None = None):
+def scenario(
+    id: str, case: dict | None = None, expected_revision: ExpectedRevision = None
+):
     if case is None:
-        if id not in ("order-cancel", "wrong-owner", "missing-owner"):
-            report = editor.run(id)
+        if id not in demo_agent.AGENTS and id not in demo_agent.LEGACY:
+            report = editor.run(id, expected_revision=expected_revision)
             if report is not None:
                 return report
             raise HTTPException(404, "Unknown scenario")
@@ -476,13 +645,7 @@ def scenario(id: str, case: dict | None = None):
         execute_trace(t)
         t.metadata["saved_at"] = datetime.now(timezone.utc).isoformat()
         storage.save_trace(t)
-        result = check(
-            t.id,
-            [
-                {"path": "steps.owner.observation.owned", "op": "eq", "value": True},
-                {"path": "final_response", "op": "eq", "value": "Cancelled"},
-            ],
-        )
+        result = check(t.id, demo_agent.rules(id))
         return {"id": t.id, "verdict": result["verdict"]}
     try:
         if (

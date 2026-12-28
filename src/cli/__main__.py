@@ -34,7 +34,9 @@ def main():
         p.error("Invalid or unavailable input or duplicate baseline")
     print(json.dumps(result))
     if isinstance(result, dict):
-        if "unknown" in result.get("verdicts", []):
+        if result.get("verdict") == "unknown" or "unknown" in result.get(
+            "verdicts", []
+        ):
             return 2
         if result.get("verdict") == "fail" or result.get("pass") is False:
             return 1

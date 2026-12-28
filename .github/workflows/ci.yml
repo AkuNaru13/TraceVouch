@@ -29,6 +29,16 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - run: pytest tests/unit tests/integration tests/security -q
+      - name: Require framework integrations
+        env:
+          LANGSMITH_TRACING: 'false'
+          LANGCHAIN_TRACING_V2: 'false'
+          OPENAI_AGENTS_DISABLE_KEY_VALIDATION: '1'
+          OPENAI_API_KEY: ''
+        run: |
+          python -m venv --system-site-packages "$RUNNER_TEMP/frameworks"
+          "$RUNNER_TEMP/frameworks/bin/python" -m pip install -r requirements-frameworks.txt
+          "$RUNNER_TEMP/frameworks/bin/python" scripts/check_frameworks.py
       - name: Build Docker image
         run: docker build -t tracevouch:test .
       - name: Run Docker smoke test

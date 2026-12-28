@@ -17,6 +17,11 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 
+[project.optional-dependencies]
+openai-agents = ["openai-agents>=0.30,<0.31"]
+langchain = ["langchain-core>=1,<2"]
+langgraph = ["langchain-core>=1,<2", "langgraph>=1,<2"]
+
 [project.urls]
 Homepage = "https://github.com/AkuNaru13/TraceVouch"
 Repository = "https://github.com/AkuNaru13/TraceVouch.git"

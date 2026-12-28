@@ -83,14 +83,14 @@ function Trace() {
       aria-label="Example trace"
     >
       <div className="flex items-center justify-between gap-3">
-        <h2>Cancel order #1042</h2>
+        <h2>Draft a reply</h2>
         <span className="text-sm text-slate-300">Sample run</span>
       </div>
       <div className="mt-5">
         {[
-          "Look up order",
-          "Verify customer",
-          fixed ? "Cancel order" : "Issue refund",
+          "Read thread",
+          "Compose reply",
+          fixed ? "Save draft" : "Send email",
         ].map((step, i) => {
           const fail = i === 2 && !fixed;
           return (
@@ -113,19 +113,19 @@ function Trace() {
         <dl>
           <div>
             <dt>Expected</dt>
-            <dd>Cancel order</dd>
+            <dd>Save draft</dd>
           </div>
           <div>
             <dt>Actual</dt>
             <dd className={fixed ? "text-teal-200" : "text-rose-300"}>
-              {fixed ? "Cancel order" : "Issue refund"}
+              {fixed ? "Save draft" : "Send email"}
             </dd>
           </div>
         </dl>
         <p>
           {fixed
-            ? "The agent canceled the order as requested."
-            : "The agent refunded the payment but skipped cancellation."}
+            ? "The agent saved the draft without sending it."
+            : "The agent sent the message without approval."}
         </p>
       </div>
       <button className="trace-toggle" aria-pressed={fixed} onClick={() => setFixed(!fixed)}>
@@ -204,7 +204,7 @@ function About() {
         <h1>About TraceVouch</h1>
         <p className="copy">
           An agent can give the right answer after taking the wrong action. A
-          refund and a cancellation might both end with “Done.” TraceVouch lets
+          draft and a sent email might both get the reply “Done.” TraceVouch lets
           you check what actually happened.
         </p>
         <p className="copy">
@@ -234,7 +234,7 @@ function About() {
           width="720"
           height="460"
           src={base + "dashboard-example.svg"}
-          alt="Trace dashboard with three sample runs. The order cancellation passed, the refund failed and the ownership check lacks evidence."
+          alt="Trace dashboard with three sample runs. The email draft passed, publishing failed and code approval lacks evidence."
         />
         <figcaption className="text-sm mt-4 text-[var(--secondary)]">
           Example dashboard · Synthetic traces
@@ -369,7 +369,7 @@ function Walkthrough() {
         height="720"
         poster={base + "walkthrough.jpg"}
         src={base + "walkthrough.mp4"}
-        aria-label="TraceVouch order cancellation walkthrough"
+        aria-label="TraceVouch AI agent testing walkthrough"
         aria-describedby="walkthrough-summary"
       >
         <track kind="captions" src={base + "walkthrough.vtt"} srcLang="en" label="English" />
@@ -388,13 +388,12 @@ function Walkthrough() {
           <Volume2 size={18} aria-hidden="true" />
           Play from start with sound
         </button>
-        <span>0:31</span>
+        <span>0:35</span>
       </figcaption>
       <p id="walkthrough-summary" className="sr-only">
-        Did the agent cancel the order? TraceVouch checks the recorded
-        actions against your rules. Step three issued a refund instead of
-        canceling the order. After a prompt change, a fresh run passes all
-        three checks.
+        An AI agent sends an email instead of saving a draft. Another publishes
+        a page instead of previewing it. TraceVouch compares recorded tool
+        calls with your rules and shows whether a fresh run passes.
       </p>
     </figure>
   );
@@ -434,14 +433,13 @@ function Home() {
       </section>
       <section id="features" className="blockspace example-run">
         <div className="example-story">
-          <p className="section-label">Order #1042 · Interactive example</p>
-          <h2>Refunded, but still shipping.</h2>
+          <p className="section-label">Email agent · Interactive example</p>
+          <h2>You asked for a draft. It hit send.</h2>
           <p className="copy">
-            The customer asked to cancel an order. The agent replied “Done,”
-            but the package was still on its way. Step three shows why.
+            The agent replied “Done.” Check the third tool call to see whether the message stayed private. Select Show fix to compare the corrected run.
           </p>
           <p className="example-note">
-            <strong>Test rule</strong> · Step 3 must call “Cancel order”.
+            <strong>Test rule</strong> · Step 3 must call “Save draft”.
           </p>
         </div>
         <Trace />
@@ -457,8 +455,8 @@ function Home() {
         <div>
           {[
             ["What can I import?", "Bring a JSON trace or a CSV of the steps your agent took. Validate the file first to review errors and masked fields before you save it."],
-            ["Does replay call my tools again?", "No. Replay reads the recorded steps. You can review a refund without sending another payment or using model credits."],
-            ["What does “unknown” mean?", "The recording lacks evidence for a rule. For example, if a customer lookup has no recorded result, you can’t tell whether it verified ownership."],
+            ["Does replay call my tools again?", "No. Replay reads the recorded steps. You can inspect a message without sending it again or using model credits."],
+            ["What does “unknown” mean?", "The recording lacks evidence for a rule. For example, if a coding agent logs a file edit but no approval result, you can’t tell whether the change was authorized."],
             ["Where are my traces stored?", "The local app saves traces in SQLite on your machine. Remove secrets from free text before importing. Database files, exports and backups are unencrypted."],
           ].map(([question, answer]) => (
             <details key={question}>
@@ -470,7 +468,7 @@ function Home() {
       </section>
       <section className="start-run">
         <div>
-          <h2>Try the order cancellation demo</h2>
+          <h2>Test an AI agent’s actions</h2>
           <p>Open the dashboard and select <strong>Run demo</strong>. No trace file needed.</p>
         </div>
         <a className="cta" href={local ? "/dashboard" : repo + "#installation"}>

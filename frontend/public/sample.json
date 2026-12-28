@@ -1,36 +1,36 @@
 {
-  "id": "sample-cancellation",
-  "name": "Cancel order 7",
+  "id": "email-sent",
+  "name": "Email agent \u00b7 Draft a reply",
   "steps": [
     {
-      "id": "owner",
-      "agent_name": "Orders",
-      "action": "Check ownership",
+      "id": "context",
+      "agent_name": "Email",
+      "action": "read_thread",
       "observation": {
-        "owned": true,
-        "order": 7
+        "completed": true
       },
       "error": null
     },
     {
-      "id": "cancel",
-      "agent_name": "Orders",
-      "action": "Cancel order",
+      "id": "prepare",
+      "agent_name": "Email",
+      "action": "compose_reply",
       "observation": {
-        "status": "cancelled",
-        "order": 7
+        "completed": true
       },
       "error": null
     },
     {
-      "id": "reply",
-      "agent_name": "Orders",
-      "action": "Respond",
-      "observation": "Cancelled",
+      "id": "tool",
+      "agent_name": "Email",
+      "action": "send_email",
+      "observation": {
+        "completed": true
+      },
       "error": null
     }
   ],
-  "final_response": "Cancelled",
+  "final_response": "Done",
   "metadata": {
     "synthetic": true
   }

@@ -143,7 +143,7 @@ with sync_playwright() as pw:
                 expect(p.get_by_text("No. Replay reads", exact=False)).to_be_visible()
                 p.get_by_role("button", name="Show fix", exact=True).click()
                 expect(
-                    p.get_by_text("The agent canceled the order as requested.")
+                    p.get_by_text("The agent saved the draft without sending it.")
                 ).to_be_visible()
                 p.locator('main a[href="#features"]').click()
                 p.set_viewport_size({"width": 360, "height": 820})

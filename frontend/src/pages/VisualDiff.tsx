@@ -1,16 +1,29 @@
 import { useState } from "react";
-import { type Api, type Draft, type Step, type Verdict } from "../scenarios";
+import {
+  agentVersion,
+  type Api,
+  type Draft,
+  type Step,
+  type Verdict,
+} from "../scenarios";
 import type { Trace } from "./TraceViewer";
 
-function canonical(value: unknown): string {
-  return JSON.stringify(value, (_, v) =>
-    v && typeof v === "object" && !Array.isArray(v)
-      ? Object.fromEntries(
-          Object.entries(v).sort(([a], [b]) => a.localeCompare(b)),
-        )
-      : v,
-  );
-}
+type Comparison = {
+  baseline: Trace;
+  candidate: Trace;
+  comparison: {
+    verdict: Verdict;
+    final_response: Verdict;
+    reasons: string[];
+    steps: {
+      id: string;
+      baseline_id?: string | null;
+      candidate_id?: string | null;
+      verdict: Verdict;
+      fields: Record<string, Verdict>;
+    }[];
+  };
+};
 function index(trace?: Trace) {
   return new Map(trace?.steps.map((s, i) => [s.id, { ...s, position: i + 1 }]));
 }
@@ -21,37 +34,37 @@ export default function VisualDiff({
 }: {
   api: Api;
   create: Draft;
-  rows: Trace[];
+  rows: import("./Dashboard").Summary[];
 }) {
-  const [pair, set] = useState<Trace[]>([]);
+  const [report, set] = useState<Comparison>();
+  const pair = report ? [report.baseline, report.candidate] : [];
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
   const a = index(pair[0]),
     b = index(pair[1]);
-  const lines = [...new Set([...a.keys(), ...b.keys()])].map((id) => {
-    const left = a.get(id),
-      right = b.get(id);
-    const expected_verdict: Verdict =
-      !left || !right
-        ? "unknown"
-        : canonical(left) === canonical(right)
-          ? "pass"
-          : "fail";
-    const step: Step = (right ?? left)!;
-    return { id, left, right, expected_verdict, step };
-  });
-  const changes = lines.filter((x) => x.expected_verdict !== "pass");
-  const verdict = changes.some((x) => x.expected_verdict === "unknown")
-    ? "unknown"
-    : changes.length
-      ? "fail"
-      : "pass";
+  const lines = (report?.comparison.steps ?? []).map(
+    ({ id, baseline_id = id, candidate_id = id, verdict, fields }) => {
+      const left = baseline_id ? a.get(baseline_id) : undefined,
+        right = candidate_id ? b.get(candidate_id) : undefined;
+      const step: Step = (right ?? left)!;
+      return { id, left, right, fields, expected_verdict: verdict, step };
+    },
+  );
+  const bySpan = report?.comparison.steps.some((row) => "baseline_id" in row);
+  const ambiguous = report?.comparison.reasons.includes("ambiguous_alignment");
+  const changes = lines.filter(
+    (x) =>
+      x.expected_verdict === "fail" || Object.values(x.fields).includes("fail"),
+  );
+  const verdict = report?.comparison.verdict;
+  const duplicateIds =
+    new Set(changes.map((row) => row.step.id)).size !== changes.length;
   function draft() {
     create({
       name: pair[1].name + " changes",
       description: pair[0].id + " → " + pair[1].id,
-      steps: changes.map(({ step, expected_verdict }) => ({
-        id: step.id,
+      steps: changes.map(({ step, expected_verdict }, i) => ({
+        id: duplicateIds ? "change-" + (i + 1) : step.id,
         agent_name: step.agent_name,
         action: step.action,
         observation: step.observation,
@@ -65,22 +78,18 @@ export default function VisualDiff({
       <h1>Compare traces</h1>
       <form
         className="panel pad grid gap-4 sm:grid-cols-[1fr_1fr_auto] items-end"
-        onChange={() => set([])}
+        onChange={() => set(undefined)}
         onSubmit={async (e) => {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
           fail("");
           wait(true);
           try {
-            set(
-              await Promise.all(
-                ["Baseline", "Candidate"].map((k) =>
-                  api(
-                    "/traces/by-id/" + encodeURIComponent(String(data.get(k))),
-                  ),
-                ),
-              ),
+            set(undefined);
+            const [baseline, candidate] = ["Baseline", "Candidate"].map((k) =>
+              encodeURIComponent(String(data.get(k))),
             );
+            set(await api("/traces/" + baseline + "/compare/" + candidate));
           } catch (err) {
             fail(String(err));
           } finally {
@@ -102,6 +111,7 @@ export default function VisualDiff({
               {rows.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.id} · {t.name}
+                  {agentVersion(t) && " · Version " + agentVersion(t)}
                 </option>
               ))}
             </select>
@@ -119,12 +129,20 @@ export default function VisualDiff({
       {!rows.length && (
         <p>Import recordings or run demos on the dashboard first.</p>
       )}
-      {!!pair.length && (
+      {report && (
         <section className="panel pad space-y-5">
+          {pair.some(agentVersion) && (
+            <p className="wrap-anywhere">
+              Baseline version {agentVersion(pair[0]) || "unversioned"} →
+              Candidate version {agentVersion(pair[1]) || "unversioned"}
+            </p>
+          )}
           <div className="flex gap-3 items-center flex-wrap">
             <output className={"badge " + verdict}>{verdict}</output>
             <b>
-              {changes.length} of {lines.length} steps differ
+              {ambiguous
+                ? "Step order uncertain"
+                : changes.length + " of " + lines.length + " steps differ"}
             </b>
             <button
               aria-label="Create scenario from diff"
@@ -135,11 +153,46 @@ export default function VisualDiff({
               Create scenario from diff
             </button>
           </div>
+          {report.comparison.reasons.includes("redacted") && (
+            <p>
+              Masked values cannot be compared. Visible changes are still shown.
+            </p>
+          )}
+          {report.comparison.reasons.includes("incomplete_execution") && (
+            <p>
+              One or both recordings are incomplete. Compare again after all
+              calls finish.
+            </p>
+          )}
+          <div className="space-y-2">
+            <h2>
+              Final response{" "}
+              <span className={"badge " + report.comparison.final_response}>
+                {report.comparison.final_response}
+              </span>
+            </h2>
+            {report.comparison.final_response !== "pass" && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {pair.map((t, i) => (
+                  <div key={i} className="min-w-0">
+                    <b>{i ? "Candidate" : "Baseline"}</b>
+                    <pre className="whitespace-pre-wrap wrap-anywhere">
+                      {JSON.stringify(t.final_response, null, 2)}
+                    </pre>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="overflow-x-auto">
             <table className="table table-fixed min-w-[520px]">
               <caption className="text-left pb-4">
-                Steps aligned by ID. Missing evidence takes precedence over
-                differences.
+                {ambiguous
+                  ? "These spans could not be paired reliably. Review the original recordings."
+                  : bySpan
+                    ? "Spans matched by parent, agent, operation and occurrence."
+                    : "Steps aligned by ID. Added and removed steps count as changes on complete recordings."}{" "}
+                Recorded execution times are shown for reference.
               </caption>
               <thead>
                 <tr>
@@ -149,10 +202,15 @@ export default function VisualDiff({
                 </tr>
               </thead>
               <tbody>
-                {lines.map(({ left, right, id, expected_verdict }) => (
-                  <tr key={id} className="align-top">
+                {lines.map(({ left, right, id, expected_verdict, fields }) => (
+                  <tr
+                    key={JSON.stringify([left?.id, right?.id])}
+                    className="align-top"
+                  >
                     <th className="break-all">
-                      {id}
+                      {left && right && left.id !== right.id
+                        ? left.id + " → " + right.id
+                        : id}
                       <br />
                       <span className={"badge " + expected_verdict}>
                         {expected_verdict}
@@ -173,11 +231,13 @@ export default function VisualDiff({
                             <div
                               className={
                                 "p-2 rounded " +
-                                (canonical(left?.[k]) === canonical(right?.[k])
+                                (ambiguous || fields[k] === "pass"
                                   ? ""
-                                  : i
-                                    ? "fail"
-                                    : "pass")
+                                  : fields[k] === "unknown"
+                                    ? "unknown"
+                                    : i
+                                      ? "fail"
+                                      : "pass")
                               }
                               key={k}
                             >
@@ -186,7 +246,9 @@ export default function VisualDiff({
                             </div>
                           ))
                         ) : (
-                          <span className="unknown">Missing step</span>
+                          <span className={expected_verdict}>
+                            {ambiguous ? "Unpaired" : "Missing step"}
+                          </span>
                         )}
                       </td>
                     ))}

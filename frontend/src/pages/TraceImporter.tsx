@@ -261,13 +261,13 @@ export default function TraceImporter({
             <h2>Try a sample trace</h2>
             <p>
               {csv
-                ? "The agent verified ownership but failed to cancel the order. The CSV records both outcomes."
-                : "Follow an order cancellation from the ownership check to the customer’s reply."}
+                ? "The publishing agent was asked for a preview. It published the page instead."
+                : "The email agent was asked for a draft. Check the last tool call to see what it actually did."}
             </p>
             <ol>
               {(csv
-                ? ["Verify ownership", "Cancel order"]
-                : ["Check ownership", "Cancel order", "Respond"]
+                ? ["Load page", "Publish page"]
+                : ["Read thread", "Compose reply", "Send email"]
               ).map((label, i) => (
                 <li key={label}>
                   <span>{i + 1}</span>
@@ -276,7 +276,7 @@ export default function TraceImporter({
                     {
                       (csv
                         ? ["pass", "fail"]
-                        : ["owned: true", "cancelled", "Cancelled"])[i]
+                        : ["read", "written", "sent"])[i]
                     }
                   </code>
                 </li>

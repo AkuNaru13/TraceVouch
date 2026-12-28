@@ -37,7 +37,7 @@ export default function AssertionBuilder({
   refresh,
 }: {
   trace: Trace;
-  refresh: (id: string, result: Trace["result"]) => void;
+  refresh: (snapshot: Trace, result: Trace["result"]) => void;
 }) {
   const [expanded, expand] = useState(false);
   const fields = expanded ? choices(trace) : [];
@@ -67,8 +67,9 @@ export default function AssertionBuilder({
       });
       const result = await api("/traces/" + trace.id + "/assert", "POST", {
         rules,
+        trace_revision: trace.trace_revision,
       });
-      refresh(trace.id, result);
+      refresh(trace, result);
       note("Checks complete · " + result.verdict);
     } catch (e) {
       note(
@@ -86,9 +87,7 @@ export default function AssertionBuilder({
       onToggle={(e) => expand(e.currentTarget.open)}
     >
       <summary>Create assertion</summary>
-      <p>
-        These checks update the trace score. The agent won’t run again.
-      </p>
+      <p>These checks update the trace score. The agent won’t run again.</p>
       {expanded && (
         <fieldset disabled={busy}>
           {rows.map((row, i) => {

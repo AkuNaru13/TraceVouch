@@ -3,16 +3,70 @@
 import json
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from playwright.sync_api import expect, sync_playwright
 from qa_browser import launch_browser
-from tracevouch_sdk import TraceVouchClient
+from tracevouch_sdk import CaptureProfile, TraceVouchClient
+
+
+def check_report(browser, page, sdk, base):
+    trace_id = uuid4().hex
+    hostile = '<img src="https://example.invalid/" onerror="alert(1)">'
+    private = "omitted-private-value"
+    sdk.upload_trace({
+        "id": trace_id, "name": hostile,
+        "steps": [
+            {"id": "1", "agent_name": "Writer", "action": "save_draft",
+             "observation": {"detail": private}, "error": private},
+            {"id": "2", "agent_name": hostile, "action": {"input": private},
+             "observation": {}},
+        ],
+        "metadata": {"extra": private, "agent_version": "test-1"}, "final_response": private,
+    })
+    sdk.run_assertion(trace_id, [
+        {"path":"final_response","op":"eq","value":"hidden-expected"},
+        {"path":"steps.0.observation.approval","op":"eq","value":True},
+        {"path":"steps.0.observation.detail.extra","op":"missing"},
+    ])
+    page.goto(base + "/trace/" + trace_id)
+    guidance = "This field was not recorded. Check the path or capture the field."
+    expect(page.get_by_text(guidance, exact=True)).to_be_visible()
+    expect(page.get_by_text("Check the field path and indexes.", exact=False)).to_be_visible()
+    with page.expect_download() as download:
+        page.get_by_role("button", name="Download html", exact=True).click()
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / "report.html"
+        download.value.save_as(path)
+        html = path.read_text(encoding="utf8")
+        assert private not in html and "hidden-expected" not in html
+        offline = browser.new_context(offline=True, viewport={"width":360,"height":740})
+        try:
+            report = offline.new_page()
+            requests = []
+            report.on("request", lambda r: requests.append(r.url))
+            report.goto(path.as_uri())
+            expect(report.locator("h1")).to_have_text(hostile)
+            expect(report.get_by_text("Agent version test-1", exact=True)).to_be_visible()
+            expect(report.locator("script,img,iframe,link")).to_have_count(0)
+            expect(report.locator("strong").first).to_have_text("unknown")
+            expect(report.get_by_text(guidance, exact=True)).to_be_visible()
+            expect(report.locator("strong.fail")).to_have_count(1)
+            expect(report.get_by_text("Save draft", exact=True)).to_be_visible()
+            assert report.evaluate("document.body.scrollWidth <= innerWidth")
+            assert not any(url.startswith("http") for url in requests)
+        finally:
+            offline.close()
+    print("Offline HTML report, escaping and payload omissions passed")
 
 
 def main():
     key = os.getenv("API_TOKEN", "dev-secret-token")
-    sdk = TraceVouchClient(api_key=key)
+    sdk = TraceVouchClient(api_key=key, agent_version="review-2.0")
     email = uuid4().hex + "@example.com"
     password = uuid4().hex
     name = "UI " + uuid4().hex
@@ -83,10 +137,36 @@ def main():
         expect(page.locator("output")).to_contain_text("Saved")
         saved = next(s for s in sdk.list_scenarios() if s["name"] == name)
         assert saved in sdk.list_my_scenarios()["items"]
+        page.get_by_label("Observation").fill("fail")
+        page.get_by_role("button", name="Save", exact=True).click()
+        expect(page.get_by_label("Observation")).to_have_value("fail")
+        page.get_by_role("button", name="Revision history").click()
+        page.get_by_label("Saved revision").select_option("1")
+        page.get_by_role("button", name="Run revision").click()
+        expect(page.locator("output")).to_contain_text("Revision 1 · pass")
+        expect(page.get_by_label("Observation")).to_have_value("fail")
+        page.get_by_role("button", name="Load into editor").click()
+        expect(page.get_by_label("Observation")).to_have_value("pass")
+        assert sdk.run_scenario(saved["id"])["verdict"] == "fail"
+        page.get_by_role("button", name="Save", exact=True).click()
+        expect(page.locator("output")).to_contain_text("Saved")
+        assert sdk.run_scenario(saved["id"])["revision"] == 3
         assert sdk.run_scenario(saved["id"])["verdict"] == "pass"
         page.get_by_role("button", name="Run scenario", exact=True).first.click()
         expect(page.locator("output")).to_contain_text("Expectations matched")
         expect(page.get_by_text("Scenario complete · pass")).to_be_visible()
+        page.get_by_role("button", name="Run history", exact=True).click()
+        runs = page.get_by_role("region", name="Saved runs")
+        runs.get_by_role("button").filter(has_text="Revision 1").first.click()
+        runs.get_by_role("button", name="Set as baseline").click()
+        expect(runs).to_contain_text("Baseline · Revision 1")
+        runs.get_by_role("button").filter(has_text="Revision 2").first.click()
+        expect(runs.get_by_label("Baseline comparison")).to_contain_text("Observed pass → fail")
+        runs.get_by_role("button", name="Clear baseline").click()
+        expect(runs.get_by_label("Baseline comparison")).to_have_count(0)
+        expect(runs).to_contain_text("Expected pass · Observed fail")
+        expect(page.get_by_label("Observation")).to_have_value("pass")
+        page.get_by_role("button", name="Run history", exact=True).click()
         page.get_by_text("More actions").click()
         page.get_by_text("Duplicate scenario").click()
         expect(page.get_by_label("Scenario name")).to_have_value(name + " - copy")
@@ -97,6 +177,7 @@ def main():
         records = json.loads(download.value.path().read_text(encoding="utf8"))
         assert records == [saved]
         records.append({**saved, "name": name + " copy"})
+        records[-1]["steps"][0]["action"] = {"apiKey": "synthetic-export-canary"}
         records.append({"name": ""})
         page.get_by_label("Scenario JSON file", exact=True).set_input_files(
             {
@@ -108,8 +189,19 @@ def main():
         expect(page.locator("output")).to_contain_text("Imported 1")
         expect(page.get_by_role("alert")).to_contain_text("Item 3")
         page.get_by_role("checkbox", name=name + " copy").check()
+        with page.expect_download() as sanitized:
+            page.get_by_role("button", name="Export selected as JSON").click()
+        exported = sanitized.value.path().read_text(encoding="utf8")
+        assert "synthetic-export-canary" not in exported and "[REDACTED]" in exported
         page.get_by_role("button", name="Batch Run").click()
         expect(page.locator("tbody tr")).to_have_count(2)
+        expect(page.locator("#batch-results")).to_contain_text("Matched")
+        other = next(s for s in sdk.list_scenarios() if s["name"] == name + " copy")
+        other["name"] += " revised"
+        sdk.update_scenario(other["id"], other)
+        page.get_by_role("button", name="Batch Run").click()
+        expect(page.get_by_role("alert")).to_contain_text("Scenario changed")
+        expect(page.locator("#batch-results")).to_have_count(0)
         page.once("dialog", lambda dialog: dialog.accept())
         page.get_by_text("More actions").click()
         page.get_by_role("button", name="Delete", exact=True).click()
@@ -162,9 +254,23 @@ def main():
         del trace["result"]
         trace["id"] = uuid4().hex
         trace["steps"][0]["action"] = "Changed"
+        reply_only, masked, removed = (uuid4().hex for _ in range(3))
+        original = {**trace, "steps": sdk.get_trace("order-cancel")["steps"]}
+        sdk.upload_trace({**original,"id":reply_only,"final_response":"Different reply"})
+        sdk.upload_trace({**original,"id":masked,"final_response":{"password":"private-value"}})
+        sdk.upload_trace({**original,"id":removed,"steps":original["steps"][:-1]})
         sdk.upload_trace(trace)
         page.goto(base + "/diff")
         page.get_by_label("Baseline").select_option("order-cancel")
+        for candidate, verdict in [(reply_only, "fail"), (masked, "unknown"), (removed,"fail")]:
+            page.get_by_label("Candidate").select_option(candidate)
+            page.get_by_role("button", name="Compare").click()
+            expect(page.locator("output")).to_have_text(verdict)
+            if candidate == masked:
+                expect(page.get_by_text("Masked values cannot be compared.",exact=False)).to_be_visible()
+                expect(page.locator("main")).not_to_contain_text("private-value")
+            if candidate == reply_only:
+                expect(page.get_by_text('"Different reply"',exact=True)).to_be_visible()
         for candidate, status in [("order-cancel", "pass"), (trace["id"], "fail")]:
             page.get_by_label("Candidate").select_option(candidate)
             page.get_by_role("button", name="Compare").click()
@@ -185,7 +291,7 @@ def main():
         page.get_by_label("Trace totals").get_by_role("button", name="Unknown").click()
         expect(page.get_by_label("Trace cards").locator("article")).to_have_count(0)
         page.get_by_label("Trace totals").get_by_role("button", name="Unscored").click()
-        expect(page.get_by_label("Trace cards").locator("article")).to_have_count(2)
+        expect(page.get_by_label("Trace cards").locator("article")).to_have_count(5)
         page.locator("article button").filter(has_text="View").first.click()
         expect(page.get_by_text("Execution timeline")).to_be_visible()
         expect(page.get_by_text("Back to dashboard")).to_be_visible()
@@ -266,6 +372,145 @@ def main():
         expect(page.get_by_text("Cancel order", exact=True).first).to_be_visible()
         assert sdk.get_trace(trace["id"])["steps"][1]["action"] == "cancel_order"
         assert not dialogs and not page.locator("main script").count()
+
+        @sdk.tool(capture=CaptureProfile("review", ("approved", "signed")))
+        def read_context():
+            return {"approved": False, "signed": "private raw response"}
+
+        @sdk.record("Research assistant")
+        def research():
+            sdk.record_usage(model="synthetic", input_tokens=2000, output_tokens=1000,
+                             input_per_million=2, output_per_million=6)
+            read_context()
+
+        @sdk.record("Coordinator")
+        def coordinate():
+            read_context()
+            research()
+
+        sdk.upload_trace({
+            "id": uuid4().hex, "name": "Partial measurement", "final_response": None,
+            "steps": [{"id": "s", "agent_name": "Partial agent", "action": "call", "observation": "ok"}],
+            "metadata": {"spans": [{"agent_name": "Partial agent", "partial_usage": True}]},
+        })
+        coordinate()
+        recorded = sdk.list_my_traces(limit=1)["items"][0]
+        assert recorded["name"] == "Coordinator"
+        assert sdk.get_trace(recorded["id"])["metadata"]["agent_version"] == "review-2.0"
+        assert "private raw response" not in json.dumps(sdk.get_trace(recorded["id"]))
+        result = sdk.run_assertion(recorded["id"], [
+            {"path":"steps.1.observation.signals.approved","op":"eq","value":False},
+            {"path":"steps.1.observation.signals.signed","op":"missing"},
+        ])
+        assert [r["status"] for r in result["results"]] == ["pass", "unknown"]
+        assert result["results"][1]["evidence"]["reason"] == "not_captured"
+        page.goto(base + "/timeline/" + recorded["id"])
+        calls = page.get_by_role("region", name="Agent calls")
+        expect(calls.get_by_role("listitem")).to_have_count(4)
+        expect(calls.get_by_text("Research assistant", exact=True)).to_be_visible()
+        calls.get_by_role("button", name="Step 2", exact=True).click()
+        expect(page.get_by_label("Selected step")).to_contain_text("Research assistant")
+        coverage = page.get_by_role("region", name="Capture profile")
+        expect(coverage).to_contain_text("approved · No")
+        expect(coverage).to_contain_text("Not captured · signed")
+        page.set_viewport_size({"width": 360, "height": 760})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.get_by_role("button", name="Back to dashboard").click()
+        versions = page.get_by_label("Agent version", exact=True)
+        versions.select_option("review-2.0")
+        cards = page.get_by_label("Trace cards").locator("article")
+        expect(cards).to_have_count(1)
+        expect(cards.first).to_contain_text("Version review-2.0")
+        versions.select_option("")
+        expect(cards.first).to_be_visible()
+        expect(cards.filter(has_text="Version review-2.0")).to_have_count(0)
+        versions.select_option("*")
+        panel = page.get_by_role("region", name="Usage and budgets")
+        panel.locator("summary").click()
+        expect(panel.get_by_role("table")).to_contain_text("Research assistant")
+        expect(panel.locator("summary")).to_contain_text("Partial data")
+        expect(panel.get_by_role("table").get_by_role("row").filter(has_text="Partial agent")).to_contain_text("Unknown")
+        panel.get_by_label("Budget for").select_option("Research assistant")
+        panel.get_by_label("Monthly USD").fill("0.01")
+        panel.get_by_role("button", name="Save budget").click()
+        expect(panel.locator("output")).to_contain_text("Budget reached")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        panel.get_by_role("button", name="Remove budget").click()
+        expect(panel.get_by_text("Budget removed")).to_be_visible()
+
+        # SimpleSpanProcessor exports the tool before its parent, in separate requests.
+        provider = TracerProvider()
+        provider.add_span_processor(SimpleSpanProcessor(OTLPSpanExporter(**sdk.otlp_http_options())))
+        tracer = provider.get_tracer("tracevouch.local")
+        try:
+            with tracer.start_as_current_span("invoke_agent", attributes={
+                "gen_ai.operation.name": "invoke_agent", "gen_ai.agent.name": "Email assistant",
+            }) as root:
+                trace_id = format(root.get_span_context().trace_id, "032x")
+                with tracer.start_as_current_span("execute_tool", attributes={
+                    "gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": "save_draft",
+                }):
+                    pass
+        finally:
+            provider.shutdown()
+        exported = sdk.get_trace(trace_id)
+        assert exported["steps"][0]["agent_name"] == "Email assistant"
+        assert sdk.run_assertion(trace_id,[{"path":"steps.0.action","op":"eq","value":"save_draft"}])["verdict"]=="pass"
+        page.goto(base+"/timeline/"+trace_id)
+        expect(calls.get_by_role("listitem")).to_have_count(2)
+        expect(calls.get_by_text("Save draft",exact=True)).to_be_visible()
+        print("OpenTelemetry HTTP exporter, parent merge and timeline passed")
+        check_report(browser, page, sdk, base)
+        for index in range(21):
+            sdk.upload_trace({
+                "id": f"paging-{index}", "name": f"Paging sample {index}",
+                "steps": [{"id":"s","agent_name":"A","action":"check","observation":"ok"}],
+                "final_response": None,
+            })
+        page.goto(base + "/dashboard")
+        cards = page.get_by_label("Trace cards").locator("article")
+        expect(cards).to_have_count(20)
+        sdk.upload_trace({
+            "id": "live-insert", "name": "Live insert",
+            "steps": [{"id":"s","agent_name":"Refresh agent","action":"read","observation":"ok"}],
+            "metadata": {"spans":[{"agent_name":"Refresh agent","partial_usage":True}]},
+            "final_response": None,
+        })
+        page.get_by_role("button", name="Next",exact=True).click()
+        expect(cards.first).to_contain_text("Paging sample 0")
+        page.get_by_role("button",name="Previous",exact=True).click()
+        expect(cards.first).to_contain_text("Paging sample 20")
+        # Both searches start on page one, so the cursor alone cannot distinguish them.
+        page.get_by_label("Search traces").fill("paging-")
+        expect(page.get_by_text("20 of 21 traces", exact=True)).to_be_attached()
+        # Inspect the pending state in the same browser task, before the debounce.
+        next_page = page.get_by_role("button", name="Next", exact=True)
+        expect(next_page).to_be_enabled()
+        assert next_page.evaluate("""button => {
+            const input = document.querySelector('[aria-label="Search traces"]');
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'paging-20');
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            return Promise.resolve().then(() => button.disabled);
+        }""")
+        expect(cards).to_have_count(1)
+        expect(cards.first).to_contain_text("Paging sample 20")
+        # A failed search must not leave the previous match available for action.
+        page.route("**/api/dashboard/traces?*q=offline-check*", lambda route: route.fulfill(
+            status=503, json={"detail": "Search temporarily unavailable"}
+        ))
+        page.get_by_label("Search traces").fill("offline-check")
+        alert = page.get_by_label("Trace cards").get_by_role("alert")
+        expect(alert).to_be_visible()
+        expect(cards).to_have_count(0)
+        page.get_by_label("Search traces").fill("")
+        expect(alert).to_have_count(0)
+        expect(cards.first).to_contain_text("Paging sample 20")
+        panel.locator("summary").click()
+        expect(panel.get_by_role("table")).not_to_contain_text("Refresh agent")
+        page.get_by_role("button",name="Refresh",exact=True).click()
+        expect(panel.get_by_role("table")).to_contain_text("Refresh agent")
+        expect(cards.first).to_contain_text("Live insert")
+        print("Live pagination, cross-page search and usage refresh passed")
         page.get_by_role("button", name="Log out").click()
         expect(page).to_have_url(base + "/login", timeout=30_000)
         sdk.logout()

@@ -9,23 +9,78 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 
-import { traceTitle, ruleLabel } from "../scenarios";
+import { agentVersion, traceTitle, ruleLabel } from "../scenarios";
 import ChevronDown from "lucide-react/icons/chevron-down";
 import ListTree from "lucide-react/icons/list-tree";
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { TraceID, type Trace } from "./TraceViewer";
+import { api } from "../session";
+export type Summary = Pick<Trace, "name" | "id" | "metadata"> & {
+  step_count: number;
+  result: { verdict: string } | null;
+};
+export type HistoryPage = {
+  next_cursor: string | null;
+  snapshot: string;
+  items: Summary[];
+  counts: Record<string, number>;
+  versions: string[];
+};
 export default function Dashboard({
-  loading,
-  rows,
+  initial,
   go,
 }: {
-  loading: boolean;
-  rows: Trace[];
+  initial?: HistoryPage;
   go: (path: string) => void;
 }) {
   const [q, search] = useState(""),
-    [filter, select] = useState("");
-  if (loading)
+    [filter, select] = useState(""),
+    [version, setVersion] = useState("*");
+  const [cursors, move] = useState<string[]>([]);
+  const cursor = cursors.at(-1);
+  const query = useMemo(() => {
+    if (!initial || (!q && !filter && version === "*" && !cursor)) return;
+    return new URLSearchParams({
+      q,
+      version,
+      verdict: filter,
+      cursor: cursor ?? initial.snapshot + ".0",
+    });
+  }, [q, version, filter, cursor, initial]);
+  const [response, setResponse] = useState<{
+    query: URLSearchParams;
+    data?: HistoryPage;
+    error?: string;
+  }>();
+  const current = query && response?.query === query ? response : undefined;
+  const pending = !!query && !current?.data;
+  const queryError = current?.error;
+  const page = current?.data ?? initial;
+  const [error, fail] = useState("");
+  const [detail, show] = useState<Trace>();
+  useEffect(() => {
+    let active = true;
+    if (!query) return;
+    const timer = setTimeout(
+      () =>
+        api("/dashboard/traces?" + query)
+          .then((data) => {
+            if (active) {
+              setResponse({ query, data });
+              fail("");
+            }
+          })
+          .catch((e) => {
+            if (active) setResponse({ query, error: String(e) });
+          }),
+      120,
+    );
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+  if (!page)
     return (
       <section
         aria-label="Loading traces"
@@ -40,27 +95,16 @@ export default function Dashboard({
         ))}
       </section>
     );
-  const query = q.trim().toLowerCase();
-  const matches = rows.filter(
-    (t) =>
-      !query ||
-      traceTitle(t).toLowerCase().includes(query) ||
-      t.id.toLowerCase().includes(query),
-  );
-  const counts: Record<string, number> = {
-    pass: 0,
-    fail: 0,
-    unknown: 0,
-    unscored: 0,
-  };
-  for (const t of matches) counts[t.result?.verdict ?? "unscored"]++;
-  const visible = filter
-    ? matches.filter((t) => (t.result?.verdict ?? "unscored") === filter)
-    : matches;
+  const { counts, versions } = page;
+  const visible = pending ? [] : page.items;
+  const total = Object.values(counts).reduce((n, x) => n + x, 0);
+  const found = filter ? counts[filter] : total;
+  const hasTraces = Boolean(initial?.items.length);
+  const selected = version;
   return (
     <section aria-label="Trace cards" className="space-y-4">
       <div className="trace-filters flex flex-wrap items-center gap-3">
-        {rows.length > 0 && (
+        {hasTraces && (
           <>
             <section aria-label="Trace totals" className="trace-totals">
               {[
@@ -73,16 +117,37 @@ export default function Dashboard({
                 <button
                   key={label}
                   aria-pressed={filter === value}
-                  onClick={() => select(value === filter ? "" : value)}
+                  onClick={() => {
+                    move([]);
+                    select(value === filter ? "" : value);
+                  }}
                 >
                   <span className={value || "all"}>
                     <Icon size={17} />
                   </span>
                   <span>{label}</span>
-                  <strong>{value ? counts[value] : matches.length}</strong>
+                  <strong>{pending ? "…" : value ? counts[value] : total}</strong>
                 </button>
               ))}
             </section>{" "}
+            {versions.some(Boolean) && (
+              <select
+                aria-label="Agent version"
+                className="select select-sm w-full sm:w-48"
+                value={selected}
+                onChange={(event) => {
+                  move([]);
+                  setVersion(event.target.value);
+                }}
+              >
+                <option value="*">All agent versions</option>
+                {versions.map((v) => (
+                  <option key={v} value={v}>
+                    {v ? "Version " + v : "Unversioned"}
+                  </option>
+                ))}
+              </select>
+            )}
             <div className="trace-search lg:ml-auto">
               <Search size={17} />
               <input
@@ -91,12 +156,16 @@ export default function Dashboard({
                 placeholder="Search by name or ID"
                 aria-label="Search traces"
                 value={q}
-                onChange={(e) => search(e.target.value)}
+                onChange={(e) => {
+                  move([]);
+                  search(e.target.value);
+                }}
               />
             </div>
             <output className="text-sm text-slate-600 lg:sr-only">
-              {visible.length} of {rows.length}{" "}
-              {rows.length === 1 ? "trace" : "traces"}
+              {pending
+                ? queryError ? "" : "Loading traces…"
+                : `${visible.length} of ${found} ${found === 1 ? "trace" : "traces"}`}
             </output>
           </>
         )}
@@ -131,8 +200,13 @@ export default function Dashboard({
                 <h2 className="!text-base wrap-anywhere">{traceTitle(t)}</h2>
                 <p className="run-meta text-sm text-slate-600 mt-1">
                   <span>
-                    {t.steps.length} {t.steps.length === 1 ? "step" : "steps"}
+                    {t.step_count} {t.step_count === 1 ? "step" : "steps"}
                   </span>
+                  {agentVersion(t) && (
+                    <span className="wrap-anywhere">
+                      Version {agentVersion(t)}
+                    </span>
+                  )}
                   {typeof t.metadata?.saved_at === "string" && (
                     <time dateTime={t.metadata.saved_at}>
                       {new Date(t.metadata.saved_at).toLocaleString(undefined, {
@@ -149,6 +223,12 @@ export default function Dashboard({
               <div className="flex gap-2">
                 <button
                   type="button"
+                  onClick={() => {
+                    show(undefined);
+                    api("/traces/by-id/" + t.id)
+                      .then(show)
+                      .catch((e) => fail(String(e)));
+                  }}
                   aria-label={v + " rules for " + t.name}
                   popoverTarget={"rules-" + t.id}
                   className={"cursor-pointer badge " + v}
@@ -161,9 +241,11 @@ export default function Dashboard({
                   className="panel pad m-auto shadow-xl max-w-[90vw] max-h-[75vh] overflow-auto wrap-anywhere"
                 >
                   <h3>Rule breakdown</h3>
-                  {t.result?.results.length ? (
+                  {detail?.id !== t.id ? (
+                    <p>Loading checks…</p>
+                  ) : detail.result?.results.length ? (
                     <ol>
-                      {t.result.results.map((r, i) => (
+                      {detail.result.results.map((r, i) => (
                         <li className="my-3" key={i}>
                           <span className={"badge " + r.status}>
                             {r.status}
@@ -211,24 +293,49 @@ export default function Dashboard({
           );
         })}
       </div>
-      {!visible.length && (
+      {pending && queryError && <p role="alert">{queryError}</p>}
+      {error && <p role="alert">{error}</p>}
+      {(cursors.length > 0 || found > 20) && (
+        <nav aria-label="Trace pages" className="flex items-center gap-3">
+          <button
+            className="btn"
+            disabled={!cursor}
+            onClick={() => move(cursors.slice(0, -1))}
+          >
+            Previous
+          </button>
+          <span>
+            Page {cursors.length + 1} of {pending ? "…" : Math.ceil(found / 20)}
+          </span>
+          <button
+            className="btn"
+            disabled={!page.next_cursor || pending}
+            onClick={() =>
+              page.next_cursor && move([...cursors, page.next_cursor])
+            }
+          >
+            Next
+          </button>
+        </nav>
+      )}
+      {!pending && !visible.length && (
         <div className="py-8 border-y border-[var(--line)]">
           <h2>
-            {rows.length
-              ? "No traces match your filters"
-              : "Run your first test"}
+            {hasTraces ? "No traces match your filters" : "Run your first test"}
           </h2>
           <p className="text-slate-600 mt-1">
-            {rows.length
-              ? "Try a different name, trace ID or verdict."
-              : "Run the order cancellation demo or add a JSON or CSV trace."}
+            {hasTraces
+              ? "Try a different name, trace ID, version or verdict."
+              : "Run a sample agent test or add a JSON or CSV trace."}
           </p>
-          {rows.length > 0 && (
+          {hasTraces && (
             <button
               className="btn btn-sm mt-3"
               onClick={() => {
+                move([]);
                 search("");
                 select("");
+                setVersion("*");
               }}
             >
               Clear filters

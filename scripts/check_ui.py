@@ -17,9 +17,10 @@ with sync_playwright() as pw:
     page.get_by_role("button", name="Sign up", exact=True).click()
     expect(page.get_by_text("Trace dashboard")).to_be_visible()
     for key, status in [
-        ("order-cancel", "pass"),
-        ("wrong-owner", "fail"),
-        ("missing-owner", "unknown"),
+        ("email-draft", "pass"),
+        ("email-sent", "fail"),
+        ("code-approval", "unknown"),
+        ("page-published", "fail"),
     ]:
         page.get_by_label("Demo scenario").select_option(key)
         page.get_by_role("button", name="Run demo", exact=True).click()

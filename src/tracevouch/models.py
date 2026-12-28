@@ -1,4 +1,3 @@
-import re
 from typing import Literal
 
 from pydantic import (
@@ -10,25 +9,9 @@ from pydantic import (
     model_validator,
 )
 
-MASK = "[REDACTED]"
+from src.sdk.tracevouch_sdk.redaction import MASK, redact_secrets
 
-
-def redact_secrets(data: dict) -> dict:
-    def walk(x):
-        if isinstance(x, dict):
-            return {
-                k: MASK
-                if re.search(
-                    "api_key|password|secret|token|authorization", k, re.IGNORECASE
-                )
-                else walk(v)
-                for k, v in x.items()
-            }
-        if isinstance(x, list):
-            return [walk(i) for i in x]
-        return x
-
-    return walk(data)
+__all__ = ["MASK", "Model", "Step", "Trace", "TraceResult", "redact_secrets"]
 
 
 class Model(BaseModel):
@@ -63,6 +46,8 @@ class Trace(Model):
 
 
 class TraceResult(Model):
+    reason: str | None = None
+    guidance: str | None = None
     verdict: Literal["pass", "fail", "unknown"]
     results: list[dict]
     evidence: JsonValue

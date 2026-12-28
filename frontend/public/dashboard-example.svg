@@ -20,9 +20,9 @@
     <text x="55" y="203">Trace name</text><text x="414" y="203">Steps</text><text x="560" y="203">Verdict</text>
   </g>
   <g font-size="20">
-    <text x="55" y="264">Cancel order</text><text x="430" y="264">3</text>
-    <text x="55" y="326">Issue refund</text><text x="430" y="326">4</text>
-    <text x="55" y="388">Check ownership</text><text x="430" y="388">2</text>
+    <text x="55" y="264">Save email draft</text><text x="430" y="264">3</text>
+    <text x="55" y="326">Publish instead of preview</text><text x="430" y="326">3</text>
+    <text x="55" y="388">Check code approval</text><text x="430" y="388">3</text>
   </g>
   <g font-size="17" font-weight="600" text-anchor="middle">
     <rect x="532" y="240" width="112" height="34" rx="17" fill="#dcf7ec"/><text x="588" y="263" fill="#086950">Pass</text>

@@ -21,6 +21,80 @@ import Trash2 from "lucide-react/icons/trash-2";
 import { notify } from "../notify";
 import { useEffect, useState, useRef } from "react";
 import { type Api, type Scenario, type Verdict, display } from "../scenarios";
+type RunSummary = {
+  run_id: string;
+  started_at: string;
+  revision: number;
+  verdict: Verdict;
+  matched: boolean;
+};
+type RunDetail = RunSummary & {
+  sha256: string;
+  results: {
+    id: string;
+    expected: Verdict;
+    actual: Verdict;
+    matched: boolean;
+  }[];
+};
+
+function RunComparison({
+  base,
+  candidate,
+}: {
+  base: RunDetail;
+  candidate: RunDetail;
+}) {
+  const before = new Map(
+    base.results.map((step, index) => [step.id, { step, index }]),
+  );
+  const after = new Set(candidate.results.map((step) => step.id));
+  const changes: string[] = [];
+  candidate.results.forEach((step, index) => {
+    const old = before.get(step.id);
+    if (!old) {
+      changes.push(step.id + " · Added");
+      return;
+    }
+    if (old.index !== index)
+      changes.push(
+        step.id + " · Position " + (old.index + 1) + " → " + (index + 1),
+      );
+    if (old.step.expected !== step.expected)
+      changes.push(
+        step.id + " · Expected " + old.step.expected + " → " + step.expected,
+      );
+    if (old.step.actual !== step.actual)
+      changes.push(
+        step.id + " · Observed " + old.step.actual + " → " + step.actual,
+      );
+  });
+  for (const id of before.keys())
+    if (!after.has(id)) changes.push(id + " · Removed");
+  return (
+    <section aria-label="Baseline comparison" className="my-3 space-y-2">
+      <h4 className="font-semibold">
+        Baseline revision {base.revision} → Revision {candidate.revision}
+      </h4>
+      {base.revision !== candidate.revision && (
+        <p>
+          Different revisions. Review the saved steps and expectations before
+          drawing conclusions.
+        </p>
+      )}
+      {changes.length ? (
+        <ul className="max-h-48 overflow-auto">
+          {changes.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ul>
+      ) : (
+        <p>Step IDs, order and verdicts match the baseline.</p>
+      )}
+    </section>
+  );
+}
+
 function row(): Scenario["steps"][number] {
   return {
     id: crypto.randomUUID(),
@@ -57,27 +131,74 @@ export default function ScenarioEditor({
   const dirty = item !== saved;
   const [past, history] = useState<Scenario[]>([]);
   const [future, next] = useState<Scenario[]>([]);
+  const revisions = useRef(new Map<string, number>());
+  function reviewed(id: string) {
+    const revision = revisions.current.get(id);
+    if (!revision)
+      throw Error("Reload to review this scenario before continuing.");
+    return revision;
+  }
   const [items, list] = useState<Scenario[]>([]);
   const [selection, select] = useState<number>();
   const [ids, choose] = useState<string[]>([]);
-  const [results, report] = useState<{ id: string; verdict: Verdict }[]>([]);
+  const [results, report] = useState<
+    { id: string; verdict: Verdict; matched: boolean; revision: number }[]
+  >([]);
   const [errors, issues] = useState<string[]>([]);
   const [info, note] = useState("");
   const [editingAction, setEditingAction] = useState<number>();
+  const [moreRuns, setMoreRuns] = useState(false);
+  const [runs, showRuns] = useState<RunSummary[]>();
+  const [pinned, pin] = useState<RunDetail | null>(null);
+  const baselinePath = "/scenarios/" + item.id + "/baseline";
+  const [detail, showDetail] = useState<RunDetail>();
+  async function loadRuns(offset = 0) {
+    const page = await api(
+      "/scenarios/" + item.id + "/runs?offset=" + offset + "&limit=21",
+    );
+    if (!offset) pin(await api(baselinePath));
+    setMoreRuns(page.length > 20);
+    const merged = [
+      ...(offset ? (runs ?? []) : []),
+      ...page.slice(0, 20),
+    ] as RunSummary[];
+    showRuns([...new Map(merged.map((r) => [r.run_id, r])).values()]);
+    showDetail(undefined);
+  }
+  const [versions, showVersions] = useState<
+    { revision: number; name: string; steps: number }[]
+  >([]);
+  const [preview, inspect] = useState<{
+    revision: number;
+    scenario: Scenario;
+  }>();
   const [busy, wait] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
     let active = true;
-    api("/scenarios")
-      .then((data) => {
-        if (active) list(data);
+    api("/scenarios?with_revision=true")
+      .then((data: { scenario: Scenario; revision: number }[]) => {
+        if (!active) return;
+        for (const { scenario, revision } of data)
+          revisions.current.set(scenario.id!, revision);
+        list(data.map((row) => row.scenario));
       })
       .catch((e) => issues([String(e)]));
     return () => {
       active = false;
     };
   }, [api]);
+  async function loadVersions(offset = 0) {
+    const page = await api(
+      "/scenarios/" + item.id + "/revisions?offset=" + offset,
+    );
+    showVersions(offset ? [...versions, ...page] : page);
+    inspect(undefined);
+  }
   function reset(s: Scenario) {
+    showRuns(undefined);
+    showVersions([]);
+    inspect(undefined);
     set(s);
     baseline(s);
     history([]);
@@ -151,11 +272,16 @@ export default function ScenarioEditor({
       issues(result.errors);
       return;
     }
-    const data: Scenario = await api(
-      "/scenarios" + (item.id ? "/" + item.id : ""),
+    const response = await api(
+      "/scenarios" +
+        (item.id
+          ? "/" + item.id + "?expected_revision=" + reviewed(item.id)
+          : ""),
       item.id ? "PUT" : "POST",
       item,
     );
+    const data: Scenario = item.id ? response.scenario : response;
+    revisions.current.set(data.id!, item.id ? response.revision : 1);
     list((old) => [data, ...old.filter((s) => s.id !== data.id)]);
     reset(data);
     report([]);
@@ -165,7 +291,14 @@ export default function ScenarioEditor({
   async function run(s?: Scenario) {
     const target = s ?? (dirty || !item.id ? await save() : item);
     if (!target) return;
-    const result = await api("/scenarios/" + target.id + "/run", "POST");
+    const result = await api(
+      "/scenarios/" +
+        target.id +
+        "/run?expected_revision=" +
+        reviewed(target.id!),
+      "POST",
+    );
+    showRuns(undefined);
     notify("Scenario complete · " + result.verdict);
     note(
       target.name +
@@ -193,8 +326,14 @@ export default function ScenarioEditor({
     );
   }
   async function remove(s: Scenario) {
-    if (!confirm("Delete " + s.name + " permanently?")) return;
-    await api("/scenarios/" + s.id, "DELETE");
+    if (
+      !confirm("Delete " + s.name + " and all revisions and runs permanently?")
+    )
+      return;
+    await api(
+      "/scenarios/" + s.id + "?expected_revision=" + reviewed(s.id!),
+      "DELETE",
+    );
     list(items.filter((x) => x.id !== s.id));
     choose(ids.filter((id) => id !== s.id));
     report([]);
@@ -212,6 +351,7 @@ export default function ScenarioEditor({
     if (!Array.isArray(data))
       throw Error("Expected a JSON array of scenarios.");
     const result = await api("/scenarios/import", "POST", data);
+    for (const s of result.created) revisions.current.set(s.id, 1);
     list((old) => [...result.created, ...old]);
     issues(result.errors);
     note(
@@ -229,7 +369,11 @@ export default function ScenarioEditor({
   }, [results]);
   async function batch() {
     report([]);
-    const data = await api("/scenarios/run", "POST", { ids });
+    const data = await api("/scenarios/run", "POST", {
+      ids,
+      revisions: Object.fromEntries(ids.map((id) => [id, reviewed(id)])),
+    });
+    showRuns(undefined);
     report(data.results);
     notify("Batch complete · " + data.results.length + " scenarios");
   }
@@ -421,6 +565,252 @@ export default function ScenarioEditor({
           </button>
         </div>
       </fieldset>
+      {item.id && (
+        <fieldset disabled={busy} className="panel p-4 space-y-3">
+          <button
+            type="button"
+            className="btn btn-sm"
+            aria-expanded={!!versions.length}
+            onClick={() => {
+              if (versions.length) {
+                showVersions([]);
+                inspect(undefined);
+              } else void perform(() => loadVersions());
+            }}
+          >
+            Revision history
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm ml-2"
+            aria-expanded={!!runs}
+            onClick={() =>
+              runs ? showRuns(undefined) : perform(() => loadRuns())
+            }
+          >
+            Run history
+          </button>
+          {runs && (
+            <section aria-label="Saved runs" className="space-y-3">
+              {!runs.length ? (
+                <p>No saved runs yet. Run the scenario to record a result.</p>
+              ) : (
+                <>
+                  <p>
+                    Newest first. Select a run to inspect its recorded verdicts.
+                  </p>
+                  {pinned && (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <b>
+                        Baseline · Revision {pinned.revision} ·{" "}
+                        {pinned.run_id.slice(0, 8)}
+                      </b>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() =>
+                          perform(async () => {
+                            await api(
+                              baselinePath +
+                                "?run_id=" +
+                                encodeURIComponent(pinned.run_id),
+                              "DELETE",
+                            );
+                            pin(null);
+                          })
+                        }
+                      >
+                        Clear baseline
+                      </button>
+                    </div>
+                  )}
+                  <p className="text-sm">
+                    Only passing runs that match every expectation can be
+                    baselines.
+                  </p>
+                  <div className="max-h-72 overflow-auto">
+                    {runs.map((r) => (
+                      <button
+                        type="button"
+                        key={r.run_id}
+                        aria-pressed={detail?.run_id === r.run_id}
+                        className="flex flex-wrap items-center gap-2 text-left w-full p-3 border-b border-slate-200 aria-pressed:bg-[var(--soft)]"
+                        onClick={() =>
+                          perform(async () =>
+                            showDetail(
+                              await api(
+                                "/scenarios/" + item.id + "/runs/" + r.run_id,
+                              ),
+                            ),
+                          )
+                        }
+                      >
+                        <span className={"badge " + r.verdict}>
+                          {r.verdict}
+                        </span>
+                        <b>Revision {r.revision}</b>
+                        {pinned?.run_id === r.run_id && <span>Baseline</span>}
+                        <time dateTime={r.started_at}>
+                          {new Date(r.started_at).toLocaleString()}
+                        </time>
+                        <span>
+                          {r.matched ? "Expectations matched" : "Mismatch"}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  {moreRuns && (
+                    <button
+                      className="btn btn-sm"
+                      onClick={() => perform(() => loadRuns(runs.length))}
+                    >
+                      Older runs
+                    </button>
+                  )}
+                  {detail && (
+                    <div aria-live="polite" className="wrap-anywhere">
+                      <h3>
+                        Revision {detail.revision} · Run{" "}
+                        {detail.run_id.slice(0, 8)}
+                      </h3>
+                      {pinned && pinned.run_id !== detail.run_id && (
+                        <RunComparison base={pinned} candidate={detail} />
+                      )}
+                      {detail.verdict === "pass" &&
+                        detail.matched &&
+                        pinned?.run_id !== detail.run_id && (
+                          <button
+                            type="button"
+                            className="btn btn-sm my-2"
+                            onClick={() =>
+                              perform(async () => {
+                                pin(
+                                  await api(baselinePath, "PUT", {
+                                    run_id: detail.run_id,
+                                    previous: pinned?.run_id ?? null,
+                                  }),
+                                );
+                              })
+                            }
+                          >
+                            {pinned ? "Replace baseline" : "Set as baseline"}
+                          </button>
+                        )}
+                      <ol className="max-h-60 overflow-auto">
+                        {detail.results.map((step, i) => (
+                          <li key={step.id} className="py-2">
+                            Step {i + 1} · {step.id} · Expected {step.expected}{" "}
+                            · Observed {step.actual}
+                            {!step.matched && <b> · Mismatch</b>}
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+          {!!versions.length && (
+            <>
+              <p>
+                Current revision {versions[0].revision}. Preview or run a saved
+                copy without changing the editor.
+              </p>
+              <label className="block">
+                Saved revision
+                <select
+                  className="select w-full"
+                  value={preview?.revision ?? ""}
+                  onChange={(event) => {
+                    const number = event.target.value;
+                    if (!number) return inspect(undefined);
+                    void perform(async () =>
+                      inspect(
+                        await api(
+                          "/scenarios/" + item.id + "/revisions/" + number,
+                        ),
+                      ),
+                    );
+                  }}
+                >
+                  <option value="">Choose a revision</option>
+                  {versions.map((v) => (
+                    <option key={v.revision} value={v.revision}>
+                      #{v.revision} · {v.name} · {v.steps} steps
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {versions.at(-1)?.revision !== 1 && (
+                <button
+                  className="btn btn-sm"
+                  onClick={() => perform(() => loadVersions(versions.length))}
+                >
+                  Load older revisions
+                </button>
+              )}
+              {preview && (
+                <>
+                  <pre className="max-h-60 overflow-auto whitespace-pre-wrap wrap-anywhere">
+                    {JSON.stringify(preview.scenario, null, 2)}
+                  </pre>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      className="btn btn-sm"
+                      onClick={() =>
+                        perform(async () => {
+                          const result = await api(
+                            "/scenarios/" +
+                              item.id +
+                              "/revisions/" +
+                              preview.revision +
+                              "/run",
+                            "POST",
+                          );
+                          showRuns(undefined);
+                          note(
+                            "Revision " +
+                              result.revision +
+                              " · " +
+                              result.verdict +
+                              (result.matched
+                                ? " · Expectations matched"
+                                : " · Expectations differed"),
+                          );
+                        })
+                      }
+                    >
+                      Run revision
+                    </button>
+                    <button
+                      className="btn btn-sm"
+                      disabled={
+                        dirty || preview.revision === versions[0].revision
+                      }
+                      onClick={() => {
+                        patch(preview.scenario);
+                        select(undefined);
+                        setEditingAction(undefined);
+                        note(
+                          "Loaded revision " +
+                            preview.revision +
+                            ". Save to create a new revision or undo to cancel.",
+                        );
+                      }}
+                    >
+                      Load into editor
+                    </button>
+                  </div>
+                  {dirty && (
+                    <p>Save or undo your edits before loading a revision.</p>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </fieldset>
+      )}
       {errors.length > 0 && (
         <p
           role="alert"
@@ -437,16 +827,20 @@ export default function ScenarioEditor({
             <thead>
               <tr>
                 <th>Scenario</th>
-                <th>Verdict</th>
+                <th>Recorded verdict</th>
+                <th>Expectations</th>
               </tr>
             </thead>
             <tbody>
               {results.map((r) => (
                 <tr key={r.id}>
-                  <td>{items.find((s) => s.id === r.id)?.name}</td>
+                  <td>
+                    {items.find((s) => s.id === r.id)?.name} · Rev {r.revision}
+                  </td>
                   <td>
                     <span className={"badge " + r.verdict}>{r.verdict}</span>
                   </td>
+                  <td>{r.matched ? "Matched" : "Mismatch"}</td>
                 </tr>
               ))}
             </tbody>
@@ -482,7 +876,7 @@ export default function ScenarioEditor({
                 className="input transition animate-fade-in"
                 aria-invalid={!!issue("name")}
                 aria-describedby={issue("name") ? "name-error" : undefined}
-                placeholder="e.g. Verify order ownership"
+                placeholder="e.g. Draft without sending"
                 value={item.name}
                 onChange={(e) => patch({ name: e.target.value })}
               />

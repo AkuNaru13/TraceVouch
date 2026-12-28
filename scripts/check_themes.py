@@ -104,7 +104,7 @@ def main():
             os.getenv("API_TOKEN", "dev-secret-token")
         )
         page.get_by_role("button", name="Sign up", exact=True).click()
-        with page.expect_response("**/scenarios/order-cancel/run") as run:
+        with page.expect_response("**/scenarios/email-sent/run") as run:
             page.get_by_role("button", name="Run demo").click()
         viewer = "/timeline/" + run.value.json()["id"]
         headers = run.value.request.all_headers()
@@ -115,8 +115,8 @@ def main():
                 "X-API-KEY": headers["x-api-key"],
             },
             data=[
-                {"path": "steps.owner.observation.owned", "op": "eq", "value": True},
-                {"path": "steps.cancel.action", "op": "eq", "value": "Mismatch"},
+                {"path": "steps.context.observation.completed", "op": "eq", "value": True},
+                {"path": "steps.tool.action", "op": "eq", "value": "save_draft"},
             ],
         )
         assert result.ok
@@ -138,7 +138,7 @@ def main():
                 if path == viewer:
                     expect(
                         page.get_by_role("list", name="Step verdicts").locator(".badge")
-                    ).to_have_text(["pass", "fail", "unknown"])
+                    ).to_have_text(["pass", "unknown", "fail"])
                 if path == "/scenarios":
                     page.get_by_role("button", name="Save", exact=True).click()
                     expect(page.get_by_role("alert")).to_be_visible()
