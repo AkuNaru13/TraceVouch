@@ -1,0 +1,12 @@
+{
+  "name": "tracevouch",
+  "private": true,
+  "version": "0.2.1",
+  "scripts": {
+    "build": "npm --prefix frontend run build:site"
+  },
+  "dependencies": {
+    "gsap": "^3.13.0",
+    "hyperframes": "^0.9.7"
+  }
+}

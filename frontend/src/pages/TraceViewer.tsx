@@ -67,6 +67,7 @@ const conditionLabels: Record<string, string> = {
   contains: "to contain",
   missing: "to be missing",
   regex: "to match",
+  forbidden_action: "no recorded call to",
 };
 function badge(v = "unscored") {
   return <span className={"badge " + v}>{v}</span>;

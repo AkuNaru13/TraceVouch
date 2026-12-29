@@ -56,6 +56,22 @@ decisions such as approval without storing the underlying document. Open a
 trace or timeline step to see the profile, recorded flags and unavailable
 fields. Only enable flags that are safe to retain.
 
+## Checking a draft-only agent
+
+The email demo checks the tool sequence, the final tool's completion flag
+and error, and every recorded step for a forbidden send. To add the last
+check in **Create assertion**, select **Action is forbidden** and enter
+`send_email`. The API rule is
+`{"op":"forbidden_action","path":"steps.*.action","value":"send_email"}`.
+Names match exactly. A recorded match fails even in a partial trace.
+A pass requires a nonempty, complete recording with named actions and
+`metadata.completed` set to true by the recorder. Otherwise absence is
+unknown. This cannot establish what happened outside the recording.
+
+For text fields use **Matches regex**. For **Field is missing**, enter a
+path such as `steps.0.observation.approved`. Indexes start at zero.
+An absent parent cannot establish that the field is missing.
+
 ## Why an assertion is unknown
 
 Open a trace to see the field path and suggested next step. A missing

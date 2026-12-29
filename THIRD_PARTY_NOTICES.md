@@ -2903,3 +2903,9 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
+
+## Intro narration
+
+The video contains synthetic speech generated with Hexgrad Kokoro-82M
+(af_bella), [Apache-2.0](LICENSES/Apache-2.0.txt), using kokoro-onnx (MIT).
+No model files are bundled. See [audio credits](ASSET_PROVENANCE.md).

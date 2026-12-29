@@ -52,6 +52,18 @@ def rules(trace_id: str) -> list[dict]:
             ("context", "prepare", "tool"), (first, second, expected)
         )
     ]
+    if agent == "Email":
+        checks.extend(
+            [
+                {"path": "steps.tool.observation.completed", "op": "eq", "value": True},
+                {"path": "steps.tool.error", "op": "eq", "value": None},
+                {
+                    "path": "steps.*.action",
+                    "op": "forbidden_action",
+                    "value": "send_email",
+                },
+            ]
+        )
     if agent == "Coding":
         checks.append(
             {"path": "steps.prepare.observation.approved", "op": "eq", "value": True}
@@ -66,7 +78,7 @@ def run(trace_id: str) -> Trace:
             {
                 "id": trace_id,
                 "name": f"{agent} agent · {task}",
-                "metadata": {"synthetic": True},
+                "metadata": {"synthetic": True, "completed": True},
                 "steps": [
                     {
                         "id": step,

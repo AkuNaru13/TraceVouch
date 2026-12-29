@@ -9,6 +9,9 @@ const operators: Record<string, string> = {
   contains: "Contains",
   gt: "Greater than",
   lt: "Less than",
+  regex: "Matches regex",
+  missing: "Field is missing",
+  forbidden_action: "Action is forbidden",
 };
 function choices(t: Trace) {
   const fields: { path: string; label: string; value: unknown }[] = [];
@@ -41,7 +44,7 @@ export default function AssertionBuilder({
 }) {
   const [expanded, expand] = useState(false);
   const fields = expanded ? choices(trace) : [];
-  const blank = { index: 0, op: "eq", expected: "" };
+  const blank = { index: 0, op: "eq", expected: "", custom: "" };
   const [rows, set] = useState([blank]);
   const [busy, wait] = useState(false);
   const [message, note] = useState("");
@@ -52,7 +55,10 @@ export default function AssertionBuilder({
   async function run() {
     wait(true);
     try {
-      const rules = rows.map(({ index, op, expected }) => {
+      const rules = rows.map(({ index, op, expected, custom }) => {
+        if (op === "missing") return { path: custom.trim(), op };
+        if (op === "forbidden_action")
+          return { path: "steps.*.action", op, value: expected };
         const { path, value } = fields[index];
 
         const text =
@@ -94,36 +100,62 @@ export default function AssertionBuilder({
             const { value } = fields[row.index];
             return (
               <div key={i} className="check-row">
-                <label>
-                  Recorded field
-                  <select
-                    className="select"
-                    value={row.index}
-                    onChange={(e) =>
-                      change(i, { ...blank, index: Number(e.target.value) })
-                    }
-                  >
-                    {fields.map((f, j) => (
-                      <option key={f.path} value={j}>
-                        {f.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                {row.op === "missing" ? (
+                  <label>
+                    Field path
+                    <input
+                      className="input"
+                      value={row.custom}
+                      placeholder="steps.0.observation.approved"
+                      onChange={(e) =>
+                        change(i, { ...row, custom: e.target.value })
+                      }
+                    />
+                  </label>
+                ) : row.op === "forbidden_action" ? (
+                  <p>All recorded steps</p>
+                ) : (
+                  <label>
+                    Recorded field
+                    <select
+                      className="select"
+                      value={row.index}
+                      onChange={(e) =>
+                        change(i, { ...blank, index: Number(e.target.value) })
+                      }
+                    >
+                      {fields.map((f, j) => (
+                        <option key={f.path} value={j}>
+                          {f.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label>
                   Condition
                   <select
                     className="select"
+                    aria-label="Condition"
                     value={row.op}
-                    onChange={(e) => change(i, { ...row, op: e.target.value })}
+                    onChange={(e) =>
+                      change(i, {
+                        ...row,
+                        op: e.target.value,
+                        custom: fields[row.index].path,
+                        expected: "",
+                      })
+                    }
                   >
                     {Object.entries(operators)
                       .filter(([op]) =>
-                        op === "contains"
-                          ? typeof value === "string" || Array.isArray(value)
-                          : ["gt", "lt"].includes(op)
-                            ? typeof value === "number"
-                            : true,
+                        op === "regex"
+                          ? typeof value === "string"
+                          : op === "contains"
+                            ? typeof value === "string" || Array.isArray(value)
+                            : ["gt", "lt"].includes(op)
+                              ? typeof value === "number"
+                              : true,
                       )
                       .map(([op, label]) => (
                         <option key={op} value={op}>
@@ -134,11 +166,14 @@ export default function AssertionBuilder({
                 </label>
                 {row.op !== "missing" && (
                   <label>
-                    Expected value
+                    {row.op === "forbidden_action"
+                      ? "Forbidden action"
+                      : "Expected value"}
                     <input
                       className="input"
                       placeholder={
-                        typeof value === "string"
+                        typeof value === "string" ||
+                        row.op === "forbidden_action"
                           ? "Text"
                           : typeof value === "boolean"
                             ? "true or false"
@@ -152,7 +187,15 @@ export default function AssertionBuilder({
                   </label>
                 )}
                 <div className="col-span-full">
-                  Recorded value <code>{display(value)}</code>{" "}
+                  {row.op === "missing" ? (
+                    "Use a dotted path with zero-based step indexes."
+                  ) : row.op === "forbidden_action" ? (
+                    "A pass requires metadata.completed set to true and named actions."
+                  ) : (
+                    <>
+                      Recorded value <code>{display(value)}</code>
+                    </>
+                  )}{" "}
                   {rows.length > 1 && (
                     <button
                       className="btn btn-sm"
@@ -168,7 +211,9 @@ export default function AssertionBuilder({
           <div className="flex flex-wrap gap-2">
             <button
               className="btn btn-primary"
-              disabled={rows.some((r) => r.op !== "missing" && !r.expected)}
+              disabled={rows.some((r) =>
+                r.op === "missing" ? !r.custom.trim() : !r.expected,
+              )}
               onClick={run}
             >
               Run checks

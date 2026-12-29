@@ -32,6 +32,7 @@ with sync_playwright() as pw:
     static.locator("summary").last.click()
     expect(static.locator("#setup-guide")).to_be_visible()
     static.locator("main > img").evaluate("img => img.decode()")
+    expect(static.locator("video track[kind=captions]")).to_have_attribute("srclang", "en")
     static.close()
     for motion, width in [("reduce", 390), ("no-preference", 1280)]:
         demo = b.new_page(reduced_motion=motion, viewport={"width": width, "height": 844})
@@ -51,6 +52,7 @@ with sync_playwright() as pw:
         assert video.evaluate("v => v.duration > 0 && v.currentTime > 0")
         expect(video.locator("track")).to_have_js_property("readyState", 2)
         duration = round(video.evaluate("v => v.duration"))
+        assert duration == 30
         expect(demo.locator("figcaption span").filter(has_text=":")).to_have_text(
             f"{duration // 60}:{duration % 60:02d}"
         )

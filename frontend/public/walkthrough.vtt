@@ -1,37 +1,28 @@
 WEBVTT
 
-00:00:00.200 --> 00:00:02.700
-Can you trust an AI agent that says “Done”?
+00:00:00.150 --> 00:00:02.620
+Your agent says done. Did it?
 
-00:00:02.890 --> 00:00:05.480
+00:00:02.870 --> 00:00:05.860
 You asked for a draft. It sent the email.
 
-00:00:05.480 --> 00:00:08.280
-You asked for a preview. It published the page.
+00:00:06.260 --> 00:00:10.880
+TraceVouch helps developers and QA teams check recorded tool calls.
 
-00:00:08.610 --> 00:00:13.150
-TraceVouch checks the tools your agent
-actually called against the rules you set.
+00:00:11.380 --> 00:00:13.040
+Import a trace locally.
 
-00:00:13.600 --> 00:00:15.300
-Import a recorded run.
+00:00:13.260 --> 00:00:15.480
+Step three should save a draft.
 
-00:00:15.300 --> 00:00:17.760
-Choose the action and set what you expected.
+00:00:15.940 --> 00:00:19.920
+The agent called send email instead. That check fails.
 
-00:00:18.150 --> 00:00:21.550
-Here, the agent called send_email
-instead of save_draft.
+00:00:20.740 --> 00:00:22.930
+Fix the agent. Test a fresh run.
 
-00:00:21.550 --> 00:00:22.900
-The check fails.
+00:00:23.220 --> 00:00:25.720
+Draft saved. No send recorded.
 
-00:00:23.400 --> 00:00:26.150
-Update the agent and test a new recording.
-
-00:00:26.150 --> 00:00:28.350
-This time, the draft stays private.
-
-00:00:29.300 --> 00:00:33.050
-TraceVouch. Test what your agents do,
-not just what they say.
+00:00:26.130 --> 00:00:29.680
+TraceVouch. Catch wrong actions before release.

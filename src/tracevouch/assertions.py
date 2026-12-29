@@ -71,6 +71,7 @@ def equal(a, b):
 
 
 REASONS = {
+    "action_coverage": "Use a completed recording with a named action for every step.",
     "not_captured": "This flag was not captured. Check the capture profile and return a Boolean value.",
     "incomplete_execution": "The recording is incomplete. Wait for all calls to finish and check a complete trace.",
     "missing_parent": "A parent field or step is absent. Check the path before testing for a missing field.",
@@ -156,6 +157,27 @@ def target_step(trace, rule):
     return lookup(steps, match[1] or match[2]) if match else ABSENT
 
 
+def _forbidden_action(trace, expected, incomplete):
+    if expected == MASK:
+        return MASK, "redacted"
+    if not isinstance(expected, str) or not expected.strip():
+        return ABSENT, "missing_expected"
+    steps = trace.get("steps")
+    if not isinstance(steps, list) or not steps:
+        return ABSENT, "action_coverage"
+    metadata = trace.get("metadata")
+    complete = isinstance(metadata, dict) and metadata.get("completed") is True
+    for step in steps:
+        action = step.get("action") if isinstance(step, dict) else None
+        if action == expected:
+            return action, False
+        if not isinstance(action, str) or not action.strip() or action == MASK:
+            complete = False
+    if incomplete or not complete:
+        return ABSENT, "action_coverage"
+    return ABSENT, True
+
+
 def evaluate(trace: dict, rules: list[dict]) -> dict:
     trace = redact_secrets(trace)
     incomplete = _incomplete(trace)
@@ -185,6 +207,12 @@ def evaluate(trace: dict, rules: list[dict]) -> dict:
         evidence = {"path": path, "present": actual is not ABSENT}
         if invalid or not isinstance(path, str) or not path.strip():
             outcome = "invalid_path"
+        elif op == "forbidden_action":
+            if path != "steps.*.action" or "step_id" in rule:
+                outcome = "invalid_path"
+            else:
+                actual, outcome = _forbidden_action(trace, expected, incomplete)
+                evidence["present"] = actual is not ABSENT
         elif uncaptured:
             outcome = "not_captured"
         elif source is ABSENT:

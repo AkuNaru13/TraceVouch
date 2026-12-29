@@ -388,12 +388,12 @@ function Walkthrough() {
           <Volume2 size={18} aria-hidden="true" />
           Play from start with sound
         </button>
-        <span>0:35</span>
+        <span>0:30</span>
       </figcaption>
       <p id="walkthrough-summary" className="sr-only">
-        An AI agent sends an email instead of saving a draft. Another publishes
-        a page instead of previewing it. TraceVouch compares recorded tool
-        calls with your rules and shows whether a fresh run passes.
+        An email agent sends a reply it was asked to draft. Developers and QA
+        teams use TraceVouch to check the recorded tool call against a rule,
+        then check a fresh recording for a completed draft and any send action.
       </p>
     </figure>
   );
@@ -436,7 +436,7 @@ function Home() {
           <p className="section-label">Email agent · Interactive example</p>
           <h2>You asked for a draft. It hit send.</h2>
           <p className="copy">
-            The agent replied “Done.” Check the third tool call to see whether the message stayed private. Select Show fix to compare the corrected run.
+            The agent replied “Done.” Check which tool the agent called in step three. Select Show fix to compare the corrected run.
           </p>
           <p className="example-note">
             <strong>Test rule</strong> · Step 3 must call “Save draft”.

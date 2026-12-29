@@ -197,3 +197,11 @@ including 26 security cases), as did both builds, lint, license inventory,
 dependency audits, Bandit and Semgrep. Local Edge crashed even with an
 isolated HTML form. Run the same authenticated Edge check against Compose
 on the public Linux CI runner as well. Keep the local Edge option intact.
+
+Step 31 - Draft-only evidence and homepage film
+
+Added a recorded-action prohibition, explicit outcome checks, regex and
+missing-field controls, static captions, and a reproducible local video
+render. A missing completion declaration cannot establish absence.
+Local checks passed with 282 tests, lint, both builds, website checks,
+Chrome scenarios, Edge, themes and SQLite backups. The historical audio was subsequently replaced with original synthesis and locally generated Kokoro narration. See ASSET_PROVENANCE.md.

@@ -300,6 +300,17 @@ def main():
         page.get_by_role("button", name="Run checks").click()
         expect(page.get_by_text("Checks complete · pass")).to_be_visible()
         assert sdk.get_trace(trace["id"])["result"]["verdict"] == "pass"
+        for op, label, value, status in [
+            ("regex", "Expected value", "^Chang.d$", "pass"),
+            ("missing", "Field path", "metadata.nonexistent", "pass"),
+            ("forbidden_action", "Forbidden action", "Changed", "fail"),
+        ]:
+            page.get_by_label("Condition", exact=True).select_option(op)
+            page.get_by_label(label, exact=True).fill(value)
+            page.get_by_role("button", name="Run checks").click()
+            expect(page.get_by_text("Checks complete · " + status)).to_be_visible()
+            result = sdk.get_trace(trace["id"])["result"]
+            assert result["verdict"] == status and result["results"][0]["rule"]["op"] == op
         page.get_by_text("Back to dashboard").click()
         page.screenshot(path="build/dashboard.png")
         sdk.run_assertion(
