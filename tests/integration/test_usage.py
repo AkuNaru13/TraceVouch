@@ -43,12 +43,27 @@ def test_demo_names_and_estimated_usage(client):
         assert trace["metadata"]["synthetic"] is True
         names.add(trace["name"])
     assert len(names) == 7
-    report = client.usage()
+    workspace = client.set_budget(0.01)
+    assert workspace["total"]["status"] == "below"
+    assert workspace["total"]["calls"] == workspace["total"]["estimated_usd"] == 0
+    assert workspace["agents"] == workspace["models"] == []
+    report = workspace["demo"]
     assert report["total"]["calls"] == 7
     assert report["total"]["estimated_usd"] > 0
     assert len(report["agents"]) == 4
     assert all(row["input_tokens"] and row["output_tokens"] for row in report["agents"])
-    assert report["models"][0]["name"] == "synthetic-demo"
+    assert report["total"]["estimated_usd"] > 0.01
+
+    @client.record("Real")
+    def real():
+        client.record_usage(model="synthetic-demo", input_tokens=5000, output_tokens=0,
+                            input_per_million=2, output_per_million=0)
+
+    real()
+    mixed = client.usage()
+    assert mixed["demo"] == report
+    assert mixed["total"]["estimated_usd"] == 0.01
+    assert mixed["total"]["status"] == "reached"
 
 
 def test_breakdowns_and_alerts(client):

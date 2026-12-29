@@ -1,5 +1,20 @@
 # TraceVouch local QA
 
+## v0.3.0 release candidate — 30 December 2026
+
+**Local checks passed.** Before tagging, require a successful [main CI run](https://github.com/AkuNaru13/TraceVouch/actions/workflows/ci.yml?query=branch%3Amain) for the exact candidate SHA. Verify backend (including Docker, Compose and the upgrade rehearsal), frontend and integration_e2e. Publication requires separate approval.
+
+- [x] Local smoke with Edge and themes exited 0. The main suite passed 283 tests with two optional modules skipped. All 14 framework tests passed separately.
+- [x] Authenticated browser checks, demo budget separation, SQLite backups, 30 workspace checks and 30 website checks passed. Both production builds and lint passed.
+- [x] The [upgrade rehearsal](DEPLOY.md#upgrade-from-v021) preserved the account, saved scenario and all three verdicts. A new trace persisted after restart. The previous version reopened the backup.
+- [x] [Security checks](SECURITY_COMPLIANCE_REPORT.md) passed for the local candidate.
+
+For each release, verify the clean source archive includes `requirements-frameworks.txt`, check the wheel and source distribution against `SHA256SUMS`, and install each independently. Keep the data backup until the upgraded workspace has been verified. Docker volume migration requires a separate rehearsal for the installation being upgraded.
+
+## Historical records before v0.3.0
+
+The following dated results and decisions describe earlier builds only. The candidate section above supersedes their release decisions.
+
 Verified on Windows with Python 3.13, Node 26 and Chrome. Results apply to local builds.
 
 - [x] Sign up, sign in, reload, sign out and reject revoked, expired and disabled sessions.
@@ -174,4 +189,4 @@ See [review scope and evidence](SECURITY_COMPLIANCE_REPORT.md). These results ap
 - [x] ✅ Step 19 pip-audit and npm audit reported no vulnerabilities. Dependency files are unchanged.
 - [x] ✅ Confirmed the MIT license at the archive root.
 
-**Final decision — No-Go for full release sign-off.** Native local use passed. On a Docker-equipped host, extract into a clean directory, run make up, check /health and sign in at http://localhost:5173, then run make down. Remote CI remains unverified pending approval to push. See [DEPLOY.md](DEPLOY.md).
+**Historical decision — No-Go for that build.** Native local use passed. On a Docker-equipped host, extract into a clean directory, run make up, check /health and sign in at http://localhost:5173, then run make down. Remote CI remains unverified pending approval to push. See [DEPLOY.md](DEPLOY.md).

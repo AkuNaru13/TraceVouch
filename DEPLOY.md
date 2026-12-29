@@ -46,6 +46,45 @@ uvicorn src.api.main:app --env-file .env --no-proxy-headers --host 127.0.0.1 --p
 
 Open [TraceVouch](http://localhost:5173), sign up and open the dashboard. Use the same browser hostname throughout. Check [API health](http://127.0.0.1:8000/health). Set a private API_TOKEN before startup and enter the same key at signup.
 
+## Upgrade from v0.2.1
+
+1. Record the account email, number of traces and saved scenarios, and an example verdict. Stop both services and any writers. Keep the old source and configuration for rollback. Never run `make reset` or `docker compose down -v` during an upgrade.
+2. Back up the stopped installation and choose the matching storage procedure below. Keep backups private and separate from the checkout. Work on a copy.
+3. Install the new dependencies in a fresh environment using [Quick start](#quick-start). Set a new random `API_TOKEN` in the new root `.env`. The old default key no longer works. Give the same key to SDK clients and use SDK 0.3.0.
+4. Start the new version, log in with your existing email and password, and check the counts and verdict before adding data. An empty dashboard or failed login can mean the wrong database was opened. Stop and check the path or volume before registering another account.
+5. Run one demo, restart both services and confirm the new trace and original records remain.
+
+### Native storage
+
+Copy the entire stopped `data/` directory to a separate backup. From that backup copy the main `tracevouch.db`, every `tracevouch-<user-id>.db` and any SQLite sidecar files into the new installation’s empty database location. Preserve custom baselines separately and keep the new bundled demo files. If you set `TRACEVOUCH_DB`, copy its directory instead and set the new absolute path with the same database filename. Never overwrite an existing workspace.
+
+### Compose storage
+
+Before stopping the old project, use `docker compose ps -q tracevouch` and `docker inspect <container-id>` to find the volume mounted at `/app/data`. Stop with `docker compose stop`. Copy that volume to a backup and a separate candidate volume. For example, replace OLD_VOLUME with the actual name and use two unused volume names.
+
+```sh
+docker volume create tv021-backup
+docker volume create tv030-candidate
+docker run --rm -v OLD_VOLUME:/old:ro -v tv021-backup:/backup -v tv030-candidate:/new node:22-alpine sh -ec 'test -s /old/tracevouch.db && test -z "$(ls -A /backup)" && test -z "$(ls -A /new)" && cp -a /old/. /backup/ && cp -a /backup/. /new/ && chown 10001 /new'
+```
+
+Create a local `compose.override.yaml` in the new folder with the following contents. Bind the copied volume explicitly because a different folder can change the default Compose project name.
+
+```yaml
+volumes:
+  tracevouch-data:
+    external: true
+    name: tv030-candidate
+```
+
+Use `docker compose -p tv030 -f docker-compose.yml -f compose.override.yaml up -d --build`. Keep the same project and file flags for subsequent commands.
+
+### Rollback and rehearsal
+
+Stop v0.3.0 and preserve its files separately. Restart the old native app with the untouched original databases and original key, or run `docker compose start` in the old Compose project. If restoring from backup, restore all databases together to an empty location. Never downgrade a migrated database in place. New records created after the backup remain in the candidate copy.
+
+In a Git checkout with the v0.2.1 commit available, run `python scripts/check_upgrade.py` with the current dependencies. It uses temporary SQLite files and separate API processes for seeding, upgrade, restart and rollback.
+
 ## Verification
 
 On Windows, run the following from the project root with both servers stopped.

@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.3.0 – 2026-12-30
+
+### Recording and analysis
+
+- Record Python agents and tools with decorators. Follow delegated work through parent spans and inspect timing, agent versions and tool outcomes in the timeline.
+- Ingest OpenTelemetry traces over HTTP and capture runs through optional LangChain, LangGraph and OpenAI Agents SDK integrations.
+- Review monthly token counts and estimated costs by agent and model. Set budget warnings, identify incomplete usage and inspect simulated demo usage separately from budget totals.
+
+### Regression testing and review
+
+- Build assertions visually, inspect every forbidden call and distinguish incomplete or masked evidence from a passing check.
+- Compare related recordings, review scenario revisions and run history, and export offline HTML reports. Check the trace revision before saving results.
+- Keep dashboard details aligned with filtered results, preserve filters on return and recover after a failed preview. Browse traces and scenarios with stable cursors.
+- Try guided examples and preview JSON or CSV samples with the selected file reflected in the browser’s file picker.
+
+### Security and upgrade
+
+- Configure a private `API_TOKEN` before startup. Protected endpoints reject missing configuration. Trace deletion requires a signed-in session and the current revision.
+- Improve sensitive-field masking during capture, import, storage and export. Account deletion revokes sessions and removes personal workspace records.
+- Upgrade the SDK and server together for paginated lists. See [local deployment](DEPLOY.md) and the [API changes](docs/API_SPECIFICATION.md).
+
 ## v0.2.1 – 2026-12-26
 
 ### Workspace and website

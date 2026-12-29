@@ -18,6 +18,7 @@ type Entry = Totals & { name: string };
 type Report = {
   month: string;
   total: Totals;
+  demo?: { total: Totals; agents: Entry[] };
   agents: Entry[];
   models: Entry[];
   skipped: number;
@@ -83,7 +84,7 @@ export default function UsagePanel({ refresh }: { refresh: object }) {
     };
   }, [refresh]);
   if (!data) return message ? <p role="alert">{message}</p> : null;
-  const { total, agents } = data;
+  const { total, agents, demo } = data;
   const selected = agents.find((a) => a.name === scope) ?? total;
   const warnings = [{ ...total, name: "Workspace" }, ...agents].filter(
     (r) => r.status === "warning" || r.status === "reached",
@@ -118,6 +119,7 @@ export default function UsagePanel({ refresh }: { refresh: object }) {
             {(total.input_tokens + total.output_tokens).toLocaleString()}{" "}
             {total.partial || data.skipped ? "known tokens" : "tokens"} ·{" "}
             {data.skipped ? "Partial data" : price(total)}
+            {demo && demo.total.calls > 0 && " · Demo available"}
           </span>
           <ChevronDown size={16} />
         </summary>
@@ -126,11 +128,28 @@ export default function UsagePanel({ refresh }: { refresh: object }) {
             Estimates use rates reported with each model call. Totals cover
             retained traces saved this month, regardless of dashboard filters.
           </p>
-          {data.models.some((model) => model.name === "synthetic-demo") && (
-            <p className="text-sm">
-              Totals include simulated demo calls. Their estimated costs count
-              toward budget thresholds but incur no charges.
-            </p>
+          {demo && demo.total.calls > 0 && (
+            <details className="text-sm">
+              <summary>
+                Demo usage ·{" "}
+                {(
+                  demo.total.input_tokens + demo.total.output_tokens
+                ).toLocaleString()}{" "}
+                tokens · {price(demo.total)} simulated
+              </summary>
+              <p>
+                Excluded from spending totals and budget alerts. No charges.
+              </p>
+              <ul>
+                {demo.agents.map((row) => (
+                  <li key={row.name}>
+                    {row.name} ·{" "}
+                    {(row.input_tokens + row.output_tokens).toLocaleString()}{" "}
+                    tokens · {price(row)}
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
           {total.partial > 0 && (
             <p className="unknown">
@@ -193,7 +212,7 @@ export default function UsagePanel({ refresh }: { refresh: object }) {
               </tbody>
             </table>
           </div>
-          {!total.calls && !data.skipped && (
+          {!total.calls && !demo?.total.calls && !data.skipped && (
             <p>
               No model usage recorded. Call <code>client.record_usage()</code>{" "}
               inside a recorded agent or tool to track tokens.

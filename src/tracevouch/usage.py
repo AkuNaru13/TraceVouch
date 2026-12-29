@@ -134,6 +134,8 @@ def apply_budget(row, cents, warning, skipped=0):
 def summary():
     month = datetime.now(timezone.utc).strftime("%Y-%m")
     total = totals()
+    demo = totals()
+    demo_agents = {}
     agents = {}
     models = {}
     skipped = 0
@@ -153,6 +155,10 @@ def summary():
                 skipped += 1
                 continue
             for agent, call, amount, partial in entries:
+                if metadata.get("synthetic") is True and call["model"] == "synthetic-demo":
+                    add(demo, call, amount, partial)
+                    add(demo_agents.setdefault(agent, totals()), call, amount, partial)
+                    continue
                 add(total, call, amount, partial)
                 add(agents.setdefault(agent, totals()), call, amount, partial)
                 add(models.setdefault(call["model"], totals()), call, amount, partial)
@@ -165,6 +171,10 @@ def summary():
         "month": month,
         "currency": "USD",
         "total": total,
+        "demo": {
+            "total": demo,
+            "agents": [dict(name=k, **v) for k, v in sorted(demo_agents.items())],
+        },
         "skipped": skipped,
         "agents": [dict(name=k, **v) for k, v in sorted(agents.items())],
         "models": [dict(name=k, **v) for k, v in sorted(models.items())],

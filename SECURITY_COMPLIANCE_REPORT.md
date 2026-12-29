@@ -1,5 +1,13 @@
 # TraceVouch security and compliance report
 
+## v0.3.0 candidate — 30 December 2026
+
+Bandit reported zero findings. Semgrep ran five repository rules on 54 tracked source files with telemetry off and reported zero findings. Python requirements and frontend npm audits reported no known vulnerabilities. The license guard passed 228 npm and 92 Python records. Authenticated smoke checks verified API headers and SQLite backup integrity.
+
+These checks apply to a local installation with a private API key. Database files and backups are unencrypted. Keep them private and bind the app to loopback. This review does not certify compliance or replace an independent security assessment. See the [current release gates](CHECKLIST.md) for CI and deployment checks.
+
+## Historical review before v0.3.0
+
 23 December 2026 · Local working tree · Windows and Playwright Chromium headless shell · ₹0 incremental spend
 
 **Local trial passed. Public distribution remains pending.** This is a scoped engineering review of synthetic workflows. It does not establish legal clearance, formal WCAG conformance, SOC 2 compliance or independent penetration testing.

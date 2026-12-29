@@ -1,4 +1,4 @@
-# <img src="frontend/src/assets/logo/tracevouch.svg" width="40" alt=""> TraceVouch · v0.2.0
+# <img src="frontend/src/assets/logo/tracevouch.svg" width="40" alt=""> TraceVouch · v0.3.0
 
 [![CI](https://img.shields.io/github/actions/workflow/status/AkuNaru13/TraceVouch/ci.yml?branch=main&label=CI)](https://github.com/AkuNaru13/TraceVouch/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.13-blue)
@@ -326,7 +326,7 @@ For editable SDK development, run `pip install -e ".[sdk]"` from the checkout ro
 
 Install the [MIT-licensed Python SDK](src/sdk/README.md) from this checkout with `pip install ./src/sdk`. Import the client with `from tracevouch_sdk import TraceVouchClient`.
 
-[Record Python agent runs and tool calls](src/sdk/README.md#record-a-python-agent) with `@client.record()` and `@client.tool()`. Use the same client to [track delegated work](src/sdk/README.md#track-delegated-work) in **Timeline → Agent calls**. These decorators require the development checkout and are absent from the published v0.2.1 artifacts.
+[Record Python agent runs and tool calls](src/sdk/README.md#record-a-python-agent) with `@client.record()` and `@client.tool()`. Use the same client to [track delegated work](src/sdk/README.md#track-delegated-work) in **Timeline → Agent calls**. These decorators require TraceVouch SDK 0.3.0 or later. Upgrade the API and SDK together.
 
 ### OpenAI Agents SDK
 
@@ -369,6 +369,8 @@ can shift during inserts. SDK history still returns full
 recordings. Monthly usage uses an index on the UTC save month.
 
 ### Token usage and cost estimates
+
+Expand **Demo usage** to inspect simulated calls by agent. Built-in demo estimates appear in `GET /usage` under `demo` and never count toward workspace or agent budgets.
 
 Open **Dashboard → Usage and budgets** to review monthly input and output
 tokens, estimated USD costs and unpriced calls by agent or model. Configure
@@ -421,29 +423,31 @@ Current incremental spend: ₹0. No paid services or registries are used.
 
 ## Windows quickstart
 
-From the project root in PowerShell with Python 3.13 and Node 22, install once.
+Upgrading an existing installation? [Preserve your workspaces first](DEPLOY.md#upgrade-from-v021).
+
+Use Python 3.13 and Node 22.12+ in PowerShell. [Generate a private key](DEPLOY.md#quick-start) and save it as `API_TOKEN` in the ignored root `.env`. Install from the project root.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-npm --prefix frontend ci --ignore-scripts
+npm.cmd --prefix frontend ci
 .\.venv\Scripts\Activate.ps1
 ```
 
 Start the API in that shell. If activation is disabled, use the virtual environment's python.exe directly.
 
 ```powershell
-python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8000 --reload --reload-dir src
+python -m uvicorn src.api.main:app --env-file .env --no-proxy-headers --host 127.0.0.1 --port 8000 --reload --reload-dir src
 ```
 
 In a second terminal run these commands from the project root.
 
 ```powershell
 cd frontend
-npm run dev
+npm.cmd run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Open the [dashboard](http://127.0.0.1:5173/). Choose an email, publishing or coding agent example and press Run demo. Each stores a new synthetic trace. Inspect assertions, replay the timeline and download either format. Refresh to include SDK uploads made under the same account. Stop each process with Ctrl+C.
+Open the [dashboard](http://127.0.0.1:5173/). Sign up with your installation key or log in to the existing account. Choose an email, publishing or coding agent example and press Run demo. Each stores a new synthetic trace. Inspect assertions, replay the timeline and download either format. Refresh to include SDK uploads made under the same account. Stop each process with Ctrl+C.
 
 ## Test and compare
 
@@ -459,7 +463,14 @@ python -m src.cli list-baselines
 python -m src.cli regression email-sent frontend/public/sample.json
 ```
 
-Create each baseline once. With both servers and Microsoft Edge running or installed as appropriate, run `python scripts/check_ui.py`. It creates four synthetic recordings. For SDK uploads see [examples](src/sdk/README.md).
+Create each baseline once. For standalone SDK examples or the Edge check, activate the Python environment in another terminal at the project root. Uvicorn reads `.env` for its process only. In PowerShell, enter the same key at the private prompt.
+
+```powershell
+$env:API_TOKEN = [System.Net.NetworkCredential]::new("", (Read-Host "API key" -AsSecureString)).Password
+python scripts/check_ui.py
+```
+
+The Edge check requires both servers and Edge installed. It creates and removes its own synthetic account. Clear the key with `Remove-Item Env:API_TOKEN` when finished. For SDK uploads see [examples](src/sdk/README.md).
 
 ## Architecture and limits
 

@@ -96,6 +96,7 @@ def package():
                 "package.json",
                 "requirements.txt",
                 "requirements-security.txt",
+                "requirements-frameworks.txt",
                 "pyproject.toml",
                 "pytest.ini",
                 "robots.txt",
@@ -118,6 +119,7 @@ def package():
                 ):
                     raise SystemExit(f"Unexpected archive entry: {member.name}")
             for name in (
+                "requirements-frameworks.txt",
                 "DEPLOY.md",
                 "CHECKLIST.md",
                 "LICENSE",
