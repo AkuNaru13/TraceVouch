@@ -59,13 +59,15 @@ export default function TraceImporter({
       const response = await fetch(sample);
       if (!response.ok) throw Error();
       const content = await response.text();
-      if (input.current) input.current.value = "";
+      if (!input.current) return;
+      const file = new File([content], sample.slice(1), {
+        type: csv ? "text/csv" : "application/json",
+      });
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      input.current.files = transfer.files;
       toggle(true);
-      reset(
-        new File([content], sample.slice(1), {
-          type: csv ? "text/csv" : "application/json",
-        }),
-      );
+      reset(file);
     } catch {
       fail("Couldn’t load the sample. Choose a local file instead.");
     } finally {

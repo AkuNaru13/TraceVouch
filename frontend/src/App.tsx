@@ -27,7 +27,7 @@ const TraceImporter = lazy(() => import("./pages/TraceImporter"));
 const VisualDiff = lazy(() => import("./pages/VisualDiff"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const TraceTimeline = lazy(() => import("./pages/TraceTimeline"));
-import type { HistoryPage } from "./pages/Dashboard";
+import type { HistoryPage, Filters } from "./pages/Dashboard";
 async function historyRows(cursor?: string): Promise<HistoryPage> {
   return api(
     "/dashboard/traces?limit=20" + (cursor ? "&cursor=" + cursor : ""),
@@ -90,6 +90,12 @@ export default function App({ email }: { email: string }) {
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
   }, []);
+  const [filters, setFilters] = useState<Filters>({
+    q: "",
+    filter: "",
+    version: "*",
+    cursors: [],
+  });
   const [page, setPage] = useState<HistoryPage>();
   const rows = page?.items ?? [];
   const [refresh, reload] = useState<{ id?: string }>({});
@@ -105,12 +111,7 @@ export default function App({ email }: { email: string }) {
     historyRows()
       .then(async (data) => {
         if (!active) return;
-        const id = path.startsWith("/trace/")
-          ? path.slice(7)
-          : path === "/"
-            ? (data.items.find((r) => r.id === refresh.id)?.id ??
-              data.items[0]?.id)
-            : undefined;
+        const id = path.startsWith("/trace/") ? path.slice(7) : undefined;
         const trace = id
           ? await api("/traces/by-id/" + id + "?with_revision=true")
           : undefined;
@@ -162,6 +163,13 @@ export default function App({ email }: { email: string }) {
     setBusy(true);
     try {
       const result = await api("/scenarios/" + demo + "/run", "POST");
+      setFilters({
+        q: "",
+        filter: "",
+        version: "*",
+        cursors: [],
+        selectedId: result.id,
+      });
       reload({ id: result.id });
       notify("Scenario complete · " + result.verdict);
     } catch (e) {
@@ -365,16 +373,13 @@ export default function App({ email }: { email: string }) {
                   <UsagePanel refresh={refresh} />
                 </div>
               )}
-              <Dashboard key={page?.snapshot} initial={page} go={go} />
-              {rows.length > 0 && (
-                <TraceViewer
-                  refresh={updateScore}
-                  compact
-                  rows={rows}
-                  t={t}
-                  open={(id) => go("/trace/" + id)}
-                />
-              )}
+              <Dashboard
+                initial={page}
+                go={go}
+                filters={filters}
+                setFilters={setFilters}
+                refresh={updateScore}
+              />
             </>
           ))}
       </main>

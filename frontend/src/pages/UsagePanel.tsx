@@ -126,6 +126,12 @@ export default function UsagePanel({ refresh }: { refresh: object }) {
             Estimates use rates reported with each model call. Totals cover
             retained traces saved this month, regardless of dashboard filters.
           </p>
+          {data.models.some((model) => model.name === "synthetic-demo") && (
+            <p className="text-sm">
+              Totals include simulated demo calls. Their estimated costs count
+              toward budget thresholds but incur no charges.
+            </p>
+          )}
           {total.partial > 0 && (
             <p className="unknown">
               Missing token counts for {total.partial}{" "}

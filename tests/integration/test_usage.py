@@ -33,6 +33,24 @@ def login(client, name="one"):
     client.signup(name + "@example.com", secrets.token_urlsafe(18))
 
 
+def test_demo_names_and_estimated_usage(client):
+    login(client)
+    names = set()
+    for code in ("order-cancel", "wrong-owner", "missing-owner", "email-sent",
+                 "email-draft", "code-approval", "page-published"):
+        result = client.run_scenario(code)
+        trace = client.get_trace(result["id"])
+        assert trace["metadata"]["synthetic"] is True
+        names.add(trace["name"])
+    assert len(names) == 7
+    report = client.usage()
+    assert report["total"]["calls"] == 7
+    assert report["total"]["estimated_usd"] > 0
+    assert len(report["agents"]) == 4
+    assert all(row["input_tokens"] and row["output_tokens"] for row in report["agents"])
+    assert report["models"][0]["name"] == "synthetic-demo"
+
+
 def test_breakdowns_and_alerts(client):
     login(client)
 

@@ -71,6 +71,32 @@ def rules(trace_id: str) -> list[dict]:
     return checks
 
 
+# Illustrative rates and token counts only. No model is contacted.
+DEMO_USAGE = {
+    "Email": (1536, 246),
+    "Publishing": (2810, 486),
+    "Coding": (4930, 782),
+    "Orders": (924, 121),
+}
+
+
+def demo_metadata(agent: str) -> dict:
+    prompt, reply = DEMO_USAGE[agent]
+    return {
+        "synthetic": True,
+        "spans": [{
+            "agent_name": agent + " (demo)",
+            "model_calls": [{
+                "model": "synthetic-demo",
+                "input_count": prompt,
+                "output_count": reply,
+                "input_per_million": 2,
+                "output_per_million": 6,
+            }],
+        }],
+    }
+
+
 def run(trace_id: str) -> Trace:
     if trace_id in AGENTS:
         agent, task, first, second, actual, _ = AGENTS[trace_id]
@@ -78,7 +104,7 @@ def run(trace_id: str) -> Trace:
             {
                 "id": trace_id,
                 "name": f"{agent} agent · {task}",
-                "metadata": {"synthetic": True, "completed": True},
+                "metadata": {**demo_metadata(agent), "completed": True},
                 "steps": [
                     {
                         "id": step,
@@ -97,6 +123,14 @@ def run(trace_id: str) -> Trace:
         )
     trace = Trace.model_validate_json((DATA / "demos/order_cancel.json").read_bytes())
     trace.id = trace_id
+    if trace_id not in LEGACY:
+        return trace
+    trace.metadata.update(demo_metadata("Orders"))
+    trace.name = {
+        "order-cancel": "Cancel order 7 - ownership verified",
+        "wrong-owner": "Cancel order 7 - wrong owner",
+        "missing-owner": "Cancel order 7 - ownership check missing",
+    }[trace_id]
     if trace_id == "wrong-owner":
         trace.steps[0].observation["owned"] = False
     if trace_id == "missing-owner":

@@ -210,6 +210,8 @@ def main():
         assert sdk.import_trace_csv(",Orders,check,ok,pass")["valid"] == 1
         page.get_by_role("button", name="CSV", exact=True).click()
         upload = page.get_by_label("Trace CSV", exact=True)
+        page.get_by_role("button", name="Use sample CSV").click()
+        expect(upload).to_have_value(r"C:\fakepath\sample.csv")
         valid_csv = b",Orders,check,ok,fail"
         for content in [valid_csv + b"\n2,Orders,check,ok,invalid", valid_csv]:
             upload.set_input_files(
@@ -234,6 +236,13 @@ def main():
         expect(upload).to_be_visible()
         validate = page.get_by_role("button", name="Validate", exact=True)
         expect(validate).to_be_disabled()
+        page.get_by_role("button", name="Use sample JSON").click()
+        expect(upload).to_have_value(r"C:\fakepath\sample.json")
+        validate.click()
+        expect(page.get_by_text("Validated · Not saved")).to_be_visible()
+        expect(upload).to_have_value(r"C:\fakepath\sample.json")
+        page.get_by_role("button", name="Discard preview").click()
+        expect(upload).to_have_value("")
         upload.set_input_files(Path("data/demos/order_cancel.json"))
         expect(validate).to_be_enabled(timeout=5000)
         validate.click()
@@ -289,6 +298,7 @@ def main():
         ).to_be_visible()
         page.get_by_label("Search traces").fill("no matching synthetic trace")
         expect(page.get_by_label("Trace cards").locator("article")).to_have_count(0)
+        expect(page.get_by_text("Execution timeline")).to_have_count(0)
         page.get_by_label("Search traces").fill("  ORDER-CANCEL  ")
         expect(page.get_by_label("Trace cards").locator("article")).to_have_count(1)
         page.get_by_label("Search traces").fill("")
@@ -316,6 +326,12 @@ def main():
             result = sdk.get_trace(trace["id"])["result"]
             assert result["verdict"] == status and result["results"][0]["rule"]["op"] == op
         page.get_by_text("Back to dashboard").click()
+        unscored = page.get_by_label("Trace totals").get_by_role("button", name="Unscored")
+        expect(unscored).to_have_attribute("aria-pressed", "true")
+        expect(page.get_by_label("Trace cards").locator("article")).to_have_count(5)
+        expect(page.get_by_text("Execution timeline")).to_be_visible()
+        page.get_by_label("Trace totals").get_by_role("button", name="All traces").click()
+        expect(page.get_by_label("Trace cards").locator("article")).to_have_count(6)
         page.screenshot(path="build/dashboard.png")
         sdk.run_assertion(
             trace["id"],
@@ -525,7 +541,18 @@ def main():
         page.get_by_role("button",name="Refresh",exact=True).click()
         expect(panel.get_by_role("table")).to_contain_text("Refresh agent")
         expect(cards.first).to_contain_text("Live insert")
-        print("Live pagination, cross-page search and usage refresh passed")
+        # Retrying the same preview must clear the stale error after success.
+        page.route("**/api/traces/by-id/live-insert?*", lambda route: route.fulfill(
+            status=503, json={"detail": "Preview temporarily unavailable"}
+        ), times=1)
+        refresh = page.get_by_role("button", name="Refresh", exact=True)
+        refresh.click()
+        preview_error = page.get_by_text("Preview temporarily unavailable", exact=False)
+        expect(preview_error).to_be_visible()
+        refresh.click()
+        expect(preview_error).to_have_count(0)
+        expect(page.get_by_text("Execution timeline")).to_be_visible()
+        print("Live pagination, cross-page search, preview retry and usage refresh passed")
         page.goto(base + "/diff")
         expect(page.get_by_label("Baseline")).to_have_value("paging-19")
         expect(page.get_by_label("Candidate")).to_have_value("paging-20")
