@@ -27,6 +27,25 @@ type Comparison = {
 function index(trace?: Trace) {
   return new Map(trace?.steps.map((s, i) => [s.id, { ...s, position: i + 1 }]));
 }
+type Summary = import("./Dashboard").Summary;
+
+function related(a: Summary, b: Summary) {
+  return a.agent_name && b.agent_name
+    ? a.agent_name === b.agent_name
+    : a.name === b.name;
+}
+
+function defaults(rows: Summary[]) {
+  const newest = new Map<string, string>();
+  for (const row of rows) {
+    const key = row.agent_name ? "agent:" + row.agent_name : "name:" + row.name;
+    const candidate = newest.get(key);
+    if (candidate) return [row.id, candidate];
+    newest.set(key, row.id);
+  }
+  return [rows[1]?.id ?? "", rows[0]?.id ?? ""];
+}
+
 export default function VisualDiff({
   api,
   create,
@@ -34,8 +53,11 @@ export default function VisualDiff({
 }: {
   api: Api;
   create: Draft;
-  rows: import("./Dashboard").Summary[];
+  rows: Summary[];
 }) {
+  const [selection, select] = useState<string[]>();
+  const ids = selection ?? defaults(rows);
+  const [leftTrace, rightTrace] = ids.map(id => rows.find(row => row.id === id));
   const [report, set] = useState<Comparison>();
   const pair = report ? [report.baseline, report.candidate] : [];
   const [error, fail] = useState("");
@@ -105,7 +127,13 @@ export default function VisualDiff({
               name={k}
               required
               disabled={busy}
-              defaultValue={rows[i]?.id ?? ""}
+              value={ids[i]}
+              onChange={(event) => {
+                const next = [...ids];
+                next[i] = event.target.value;
+                select(next);
+                fail("");
+              }}
             >
               <option value="">Select trace</option>
               {rows.map((t) => (
@@ -125,6 +153,9 @@ export default function VisualDiff({
           Compare
         </button>
       </form>
+      {leftTrace && rightTrace && !related(leftTrace, rightTrace) && (
+        <output>These traces start with different agents. Check that they cover the same task before comparing.</output>
+      )}
       {error && <p role="alert">{error}</p>}
       {!rows.length && (
         <p>Import recordings or run demos on the dashboard first.</p>

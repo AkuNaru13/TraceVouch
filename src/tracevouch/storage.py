@@ -200,9 +200,21 @@ def _safe_result(payload, trace):
     return result
 
 
+def annotate_actions(result, steps):
+    # Resolve wildcard evidence against the same snapshot, including old results.
+    for finding in (result or {}).get("results", []):
+        rule = finding.get("rule", {})
+        if rule.get("op", rule.get("operator")) == "forbidden_action":
+            finding["evidence"]["step_numbers"] = [
+                i for i, step in enumerate(steps, 1)
+                if finding["status"] == "fail" and step["action"] == finding["expected"]
+            ]
+
+
 def _scored(trace, with_revision, result):
     data = trace.model_dump()
     data["result"] = _safe_result(result, data) if result else None
+    annotate_actions(data["result"], data["steps"])
     if with_revision:
         data["trace_revision"] = trace_revision(trace)
     return data
@@ -306,7 +318,9 @@ def dashboard(limit, offset, query, version, verdict, cursor=None):
         )
         page = db.execute(
             """
-            SELECT seq,id,name,version,saved,verdict,(SELECT count(*) FROM steps WHERE trace_id=matches.id)
+            SELECT seq,id,name,version,saved,verdict,(SELECT count(*) FROM steps WHERE trace_id=matches.id),
+                   (SELECT json_extract(payload,'$.agent_name') FROM steps
+                    WHERE trace_id=matches.id AND position=0)
             FROM matches WHERE seq<=:ceiling AND (:version='*' OR version=:version)
             AND (:q='' OR instr(fold(id),:q) OR instr(fold(name),:q)) AND (:verdict='' OR verdict=:verdict) AND (:before IS NULL OR seq<:before) ORDER BY seq DESC LIMIT :limit OFFSET :offset
         """,
@@ -320,9 +334,10 @@ def dashboard(limit, offset, query, version, verdict, cursor=None):
                 "name": redact_secrets(name),
                 "metadata": {"agent_version": v, "saved_at": saved},
                 "step_count": size,
+                "agent_name": redact_secrets(agent),
                 "result": None if status == "unscored" else {"verdict": status},
             }
-            for _, key, name, v, saved, status, size in rows[:limit]
+            for _, key, name, v, saved, status, size, agent in rows[:limit]
         ]
         return {
             "items": items,

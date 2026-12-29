@@ -46,6 +46,7 @@ type Finding = {
   evidence: {
     path: string;
     present: boolean;
+    step_numbers?: number[];
     reason?: string;
     guidance?: string;
   };
@@ -230,7 +231,18 @@ export default function TraceViewer({
               refresh={refresh}
             />
             {t.result?.results.map((r, i) => (
-              <div className="border-t border-slate-200 py-3" key={i}>
+              r.evidence.step_numbers ? (
+                <div className="border-t border-slate-200 py-3" key={i}>
+                  {badge(r.status)} Forbidden action: {actionLabel(r.expected)}
+                  <p>
+                    {r.status === "pass"
+                      ? "No calls found across " + t.steps.length + (t.steps.length === 1 ? " step." : " steps.")
+                      : r.status === "fail"
+                        ? "Called at " + (r.evidence.step_numbers.length === 1 ? "step " : "steps ") + r.evidence.step_numbers.join(", ") + "."
+                        : r.evidence.guidance ?? "Insufficient evidence to rule out this action."}
+                  </p>
+                </div>
+              ) : <div className="border-t border-slate-200 py-3" key={i}>
                 {badge(r.status)} <code>{r.evidence.path}</code>
                 <pre className="mt-1 text-slate-600">
                   Expected{" "}

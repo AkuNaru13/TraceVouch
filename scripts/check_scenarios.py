@@ -474,7 +474,7 @@ def main():
         check_report(browser, page, sdk, base)
         for index in range(21):
             sdk.upload_trace({
-                "id": f"paging-{index}", "name": f"Paging sample {index}",
+                "id": f"paging-{index}", "name": f"Paging sample {index}", "metadata":{"completed": True},
                 "steps": [{"id":"s","agent_name":"A","action":"check","observation":"ok"}],
                 "final_response": None,
             })
@@ -522,6 +522,18 @@ def main():
         expect(panel.get_by_role("table")).to_contain_text("Refresh agent")
         expect(cards.first).to_contain_text("Live insert")
         print("Live pagination, cross-page search and usage refresh passed")
+        page.goto(base + "/diff")
+        expect(page.get_by_label("Baseline")).to_have_value("paging-19")
+        expect(page.get_by_label("Candidate")).to_have_value("paging-20")
+        page.get_by_label("Candidate").select_option("live-insert")
+        expect(page.get_by_text("These traces start", exact=False)).to_be_visible()
+        rule = {"path":"steps.*.action", "op":"forbidden_action", "value":"send_email"}
+        sdk.run_assertion("paging-20", [rule])
+        page.goto(base + "/trace/paging-20")
+        expect(page.get_by_text("No calls found across 1 step.", exact=True)).to_be_visible()
+        sdk.run_assertion("paging-20", [{**rule, "value":"check"}])
+        page.reload()
+        expect(page.get_by_text("Called at step 1.", exact=True)).to_be_visible()
         page.get_by_role("button", name="Log out").click()
         expect(page).to_have_url(base + "/login", timeout=30_000)
         sdk.logout()

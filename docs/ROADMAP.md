@@ -205,3 +205,12 @@ missing-field controls, static captions, and a reproducible local video
 render. A missing completion declaration cannot establish absence.
 Local checks passed with 282 tests, lint, both builds, website checks,
 Chrome scenarios, Edge, themes and SQLite backups. The historical audio was subsequently replaced with original synthesis and locally generated Kokoro narration. See ASSET_PROVENANCE.md.
+
+### v0.3.0 review follow-up
+Resolve forbidden calls against the recorded snapshot for both new and saved
+results. Show all offending step numbers, distinguish verified absence from
+incomplete evidence, and prefer an older baseline for the same first agent.
+Comparison suggestions use loaded rows only. Agent identity cannot prove
+task equivalence, so both selectors remain editable.
+Local verification passed with 284 tests, lint, production build, browser
+scenarios, Edge, themes and SQLite backup checks.

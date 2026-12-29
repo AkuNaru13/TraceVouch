@@ -107,6 +107,7 @@ export default function TraceTimeline({
   const point = all[active],
     step = data?.trace.steps[active];
   const rules = data?.trace.result?.results.filter((r) => {
+    if (r.evidence.step_numbers) return r.evidence.step_numbers.includes(active + 1);
     const [root, key] = String(r.evidence.path)
       .replaceAll("[", ".")
       .replaceAll("]", "")
@@ -205,7 +206,7 @@ export default function TraceTimeline({
                   {rules?.map((r, i) => (
                     <div className="rule-pair" key={i}>
                       <div>
-                        Expected
+                        {r.evidence.step_numbers ? "Forbidden action" : "Expected"}
                         <pre>{ruleLabel(r.evidence.path, r.expected)}</pre>
                       </div>
                       <div>

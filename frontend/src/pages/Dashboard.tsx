@@ -16,6 +16,7 @@ import { useState, useEffect, useMemo } from "react";
 import { TraceID, type Trace } from "./TraceViewer";
 import { api } from "../session";
 export type Summary = Pick<Trace, "name" | "id" | "metadata"> & {
+  agent_name?: string;
   step_count: number;
   result: { verdict: string } | null;
 };

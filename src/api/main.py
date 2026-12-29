@@ -307,6 +307,11 @@ def visualize(id: str, include_trace: bool = False):
 
     by_step = {}
     for finding in findings:
+        evidence = finding["evidence"]
+        if "step_numbers" in evidence:
+            for number in evidence["step_numbers"]:
+                by_step.setdefault(steps[number - 1]["id"], []).append(finding["status"])
+            continue
         target = target_step(trace, finding.get("rule") or finding["evidence"])
         if isinstance(target, dict):
             by_step.setdefault(target["id"], []).append(finding["status"])
@@ -419,7 +424,9 @@ def check(id: str, body: dict | list[dict]):
         or not all(isinstance(r, dict) for r in rules)
     ):
         raise HTTPException(422, "Invalid rules")
-    result = evaluate(trace.model_dump(), rules)
+    snapshot = trace.model_dump()
+    result = evaluate(snapshot, rules)
+    storage.annotate_actions(result, snapshot["steps"])
     if not storage.save_result(id, result, revision=revision):
         raise HTTPException(409, conflict)
     return result

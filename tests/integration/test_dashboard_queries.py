@@ -37,6 +37,7 @@ def test_summary_page_and_query_counts(monkeypatch):
     data = storage.dashboard(20, 0, "", "*", "")
     assert len([q for q in statements if q.strip().startswith(("SELECT", "WITH"))]) == 3
     assert len(data["items"]) == 20 and data["items"][0]["id"] == "100"
+    assert data["items"][0]["agent_name"] == "A"
     assert "private evidence" not in str(data)
     assert data["counts"]["fail"] == 1 and data["counts"]["unscored"] == 100
     assert data["versions"] == ["a", "b"]

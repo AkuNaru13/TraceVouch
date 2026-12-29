@@ -44,3 +44,21 @@ def test_draft_outcome(change, status):
 def test_absence_requires_complete_evidence(actions, metadata):
     t = {"steps": [{"action": a} for a in actions], "metadata": metadata}
     assert evaluate(t, [RULE])["verdict"] == "unknown"
+
+
+@pytest.mark.parametrize("count", [0, 2])
+def test_forbidden_timeline_matches_every_call_and_ignores_literal_star(count):
+    from src.api import main
+
+    t = run("email-draft").model_dump()
+    t["steps"][0]["id"] = "*"
+    size = len(t["steps"])
+    for i in range(count):
+        t["steps"].append(dict(t["steps"][-1], id=f"extra{i}", action="send_email"))
+    main.upload(t)
+    result = main.check(t["id"], [RULE])
+    numbers = list(range(size + 1, size + count + 1))
+    assert result["results"][0]["evidence"]["step_numbers"] == numbers
+    view = main.visualize(t["id"], True)
+    assert view["trace"]["result"]["results"][0]["evidence"]["step_numbers"] == numbers
+    assert [p["verdict"] for p in view["positions"]] == ["unknown"] * size + ["fail"] * count
