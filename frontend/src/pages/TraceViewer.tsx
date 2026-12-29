@@ -1,3 +1,4 @@
+import { api } from "../session";
 import type { Summary } from "./Dashboard";
 import CaptureSummary from "./CaptureSummary";
 import { agentVersion, actionLabel, ruleLabel, traceTitle } from "../scenarios";
@@ -205,6 +206,33 @@ export default function TraceViewer({
               >
                 Replay
               </button>
+              {t.trace_revision && (
+                <button
+                  className="btn btn-sm"
+                  onClick={async () => {
+                    if (
+                      !confirm(
+                        "Delete this recording and its checks? Saved scenarios and exports will remain.",
+                      )
+                    )
+                      return;
+                    try {
+                      await api(
+                        "/traces/" +
+                          encodeURIComponent(t.id) +
+                          "?revision=" +
+                          t.trace_revision,
+                        "DELETE",
+                      );
+                      location.replace("/dashboard");
+                    } catch (error) {
+                      alert(String(error));
+                    }
+                  }}
+                >
+                  Delete trace
+                </button>
+              )}
               {["json", "csv", "html"].map((f) => (
                 <button
                   aria-label={"Download " + f}
@@ -230,57 +258,67 @@ export default function TraceViewer({
               trace={t}
               refresh={refresh}
             />
-            {t.result?.results.map((r, i) => (
+            {t.result?.results.map((r, i) =>
               r.evidence.step_numbers ? (
                 <div className="border-t border-slate-200 py-3" key={i}>
                   {badge(r.status)} Forbidden action: {actionLabel(r.expected)}
                   <p>
                     {r.status === "pass"
-                      ? "No calls found across " + t.steps.length + (t.steps.length === 1 ? " step." : " steps.")
+                      ? "No calls found across " +
+                        t.steps.length +
+                        (t.steps.length === 1 ? " step." : " steps.")
                       : r.status === "fail"
-                        ? "Called at " + (r.evidence.step_numbers.length === 1 ? "step " : "steps ") + r.evidence.step_numbers.join(", ") + "."
-                        : r.evidence.guidance ?? "Insufficient evidence to rule out this action."}
+                        ? "Called at " +
+                          (r.evidence.step_numbers.length === 1
+                            ? "step "
+                            : "steps ") +
+                          r.evidence.step_numbers.join(", ") +
+                          "."
+                        : (r.evidence.guidance ??
+                          "Insufficient evidence to rule out this action.")}
                   </p>
                 </div>
-              ) : <div className="border-t border-slate-200 py-3" key={i}>
-                {badge(r.status)} <code>{r.evidence.path}</code>
-                <pre className="mt-1 text-slate-600">
-                  Expected{" "}
-                  {conditionLabels[r.rule?.op ?? r.rule?.operator ?? "eq"]}{" "}
-                  {ruleLabel(r.evidence.path, r.expected)} · Observed{" "}
-                  {r.evidence.present
-                    ? ruleLabel(r.evidence.path, r.actual)
-                    : "missing"}
-                </pre>
-                {r.status === "unknown" && (
-                  <p>
-                    {r.evidence.guidance ??
-                      (!r.evidence.present
-                        ? "The recording lacks this field. Check the step and field name."
-                        : "The value may be masked or incompatible with this check. Review the recorded type.")}
-                  </p>
-                )}
-                {r.status === "fail" && (
-                  <p>
-                    {r.evidence.path === "steps.owner.observation.owned" &&
-                    r.expected === true &&
-                    r.actual === false
-                      ? "The order belongs to someone else. Verify ownership before cancelling."
-                      : r.evidence.path === "final_response"
-                        ? "The final reply didn’t meet the rule. Check the last response against your expected outcome."
-                        : "Review " +
-                          r.evidence.path
-                            .replace(
-                              /^steps\.(\d+)\./,
-                              (_, n) => "step " + (Number(n) + 1) + " → ",
-                            )
-                            .replaceAll("_", " ")
-                            .replaceAll(".", " → ") +
-                          " in the recording before revising your rule."}
-                  </p>
-                )}
-              </div>
-            ))}
+              ) : (
+                <div className="border-t border-slate-200 py-3" key={i}>
+                  {badge(r.status)} <code>{r.evidence.path}</code>
+                  <pre className="mt-1 text-slate-600">
+                    Expected{" "}
+                    {conditionLabels[r.rule?.op ?? r.rule?.operator ?? "eq"]}{" "}
+                    {ruleLabel(r.evidence.path, r.expected)} · Observed{" "}
+                    {r.evidence.present
+                      ? ruleLabel(r.evidence.path, r.actual)
+                      : "missing"}
+                  </pre>
+                  {r.status === "unknown" && (
+                    <p>
+                      {r.evidence.guidance ??
+                        (!r.evidence.present
+                          ? "The recording lacks this field. Check the step and field name."
+                          : "The value may be masked or incompatible with this check. Review the recorded type.")}
+                    </p>
+                  )}
+                  {r.status === "fail" && (
+                    <p>
+                      {r.evidence.path === "steps.owner.observation.owned" &&
+                      r.expected === true &&
+                      r.actual === false
+                        ? "The order belongs to someone else. Verify ownership before cancelling."
+                        : r.evidence.path === "final_response"
+                          ? "The final reply didn’t meet the rule. Check the last response against your expected outcome."
+                          : "Review " +
+                            r.evidence.path
+                              .replace(
+                                /^steps\.(\d+)\./,
+                                (_, n) => "step " + (Number(n) + 1) + " → ",
+                              )
+                              .replaceAll("_", " ")
+                              .replaceAll(".", " → ") +
+                            " in the recording before revising your rule."}
+                    </p>
+                  )}
+                </div>
+              ),
+            )}
             <h3 className="font-bold my-4">
               {played === t.steps
                 ? "Recorded replay · no tools executed"

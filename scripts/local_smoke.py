@@ -10,9 +10,9 @@ import time
 from contextlib import ExitStack
 from email.parser import Parser
 from pathlib import Path
+from secrets import token_urlsafe
 
 import httpx
-from dotenv import dotenv_values
 
 
 def stop(proc):
@@ -47,7 +47,7 @@ def main():
         env = {
             **os.environ,
             "TRACEVOUCH_DB": str(Path(tmp).resolve() / "tracevouch.db"),
-            "API_TOKEN": dotenv_values(".env.test")["API_TOKEN"],
+            "API_TOKEN": token_urlsafe(32),
             "PYTHONPATH": "src/sdk",
         }
         for cmd, cwd, url in [

@@ -176,7 +176,26 @@ export default function ScenarioEditor({
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
     let active = true;
-    api("/scenarios?with_revision=true")
+    async function fetchPages() {
+      const rows: { scenario: Scenario; revision: number }[] = [];
+      let cursor = "0";
+      while (active) {
+        const page = await api(
+          "/scenarios?with_revision=true&limit=100&cursor=" + cursor,
+        );
+        if (!active) break;
+        rows.push(...page.items);
+        const next = page.next_cursor;
+        if (next === null) break;
+        if (!/^[1-9][0-9]{0,18}$/.test(next) ||
+            (cursor !== "0" && BigInt(next) >= BigInt(cursor))) {
+          throw Error("Invalid scenario page. Reload to try again.");
+        }
+        cursor = next;
+      }
+      return rows;
+    }
+    fetchPages()
       .then((data: { scenario: Scenario; revision: number }[]) => {
         if (!active) return;
         for (const { scenario, revision } of data)

@@ -1,3 +1,4 @@
+import os
 import re
 from urllib.parse import quote
 
@@ -13,7 +14,7 @@ class TraceVouchClient:
     def __init__(
         self,
         base_url="http://127.0.0.1:8000",
-        api_key: str = "dev-secret-token",
+        api_key: str | None = None,
         *,
         agent_version: str | None = None,
     ):
@@ -25,7 +26,9 @@ class TraceVouchClient:
                 "Use a public agent version of 1 to 64 letters, digits, dots, underscores, plus signs or hyphens starting with a letter or digit"
             )
         self._agent_version = agent_version
-        self.headers = {"X-API-KEY": api_key}
+        self.headers = {
+            "X-API-KEY": api_key if api_key is not None else os.getenv("API_TOKEN", "")
+        }
         self.base = base_url.rstrip("/")
 
     @property
@@ -86,14 +89,26 @@ class TraceVouchClient:
             finally:
                 self.headers.pop("Authorization", None)
 
-    def list_my_traces(self, limit=20, offset=0) -> dict:
+    def list_my_traces(self, limit=20, offset=0, *, cursor=None) -> dict:
         return self._request(
-            "GET", "/traces/my", params={"limit": limit, "offset": offset}
+            "GET",
+            "/traces/my",
+            params={
+                "limit": limit,
+                "offset": offset,
+                **({"cursor": cursor} if cursor is not None else {}),
+            },
         )
 
-    def list_my_scenarios(self, limit=20, offset=0) -> dict:
+    def list_my_scenarios(self, limit=20, offset=0, *, cursor=None) -> dict:
         return self._request(
-            "GET", "/scenarios/my", params={"limit": limit, "offset": offset}
+            "GET",
+            "/scenarios/my",
+            params={
+                "limit": limit,
+                "offset": offset,
+                **({"cursor": cursor} if cursor is not None else {}),
+            },
         )
 
     def get_scene_data(self, trace_id: str) -> dict:
@@ -169,8 +184,43 @@ class TraceVouchClient:
         """Inspect CSV rows offline without uploading or saving a trace."""
         return parse_csv(csv_text)[0]
 
-    def list_traces(self) -> list[dict]:
-        return self._request("GET", "/traces")
+    def _pages(self, path, limit, offset):
+        if limit is not None and limit < 1:
+            raise ValueError("limit must be positive")
+        rows = []
+        cursor = "0"
+        while True:
+            size = 100 if limit is None else min(100, limit - len(rows))
+            page = self._request(
+                "GET", path, params={"limit": size, "offset": offset, "cursor": cursor}
+            )
+            if isinstance(page, list):
+                # A short legacy response is complete. Never mix offset and cursor pages.
+                if (
+                    cursor != "0"
+                    or len(page) > size
+                    or (len(page) == size and limit != size)
+                ):
+                    raise ValueError("Upgrade the server for cursor pagination")
+                return page
+            items = page["items"]
+            next_cursor = page["next_cursor"]
+            if len(items) > size or (
+                next_cursor is not None
+                and (
+                    len(items) != size
+                    or not re.fullmatch(r"[1-9][0-9]{0,18}", str(next_cursor))
+                    or (cursor != "0" and int(next_cursor) >= int(cursor))
+                )
+            ):
+                raise ValueError("Server returned an invalid page")
+            rows.extend(items)
+            if next_cursor is None or len(rows) == limit:
+                return rows
+            cursor, offset = next_cursor, 0
+
+    def list_traces(self, limit: int | None = None, offset: int = 0) -> list[dict]:
+        return self._pages("/traces", limit, offset)
 
     def get_trace(self, id: str, *, with_revision: bool = False) -> dict:
         return self._request(
@@ -192,10 +242,7 @@ class TraceVouchClient:
         )
 
     def list_scenarios(self, limit: int | None = None, offset: int = 0) -> list[dict]:
-        params = {"offset": offset}
-        if limit is not None:
-            params["limit"] = limit
-        return self._request("GET", "/scenarios", params=params)
+        return self._pages("/scenarios", limit, offset)
 
     def get_scenario(self, id: str) -> dict:
         return self._request("GET", "/scenarios/" + quote(id, safe=""))

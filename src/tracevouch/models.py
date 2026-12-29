@@ -1,4 +1,5 @@
 from typing import Literal
+from uuid import uuid4
 
 from pydantic import (
     BaseModel,
@@ -27,7 +28,7 @@ class Step(Model):
 
 
 class Trace(Model):
-    id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,100}$")
+    id: str = Field(default_factory=lambda: uuid4().hex, pattern=r"^[a-zA-Z0-9_-]{1,100}$")
     name: str
     steps: list[Step]
     final_response: JsonValue

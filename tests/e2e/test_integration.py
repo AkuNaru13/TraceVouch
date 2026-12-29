@@ -1,3 +1,4 @@
+import os
 import time
 from uuid import uuid4
 
@@ -7,7 +8,7 @@ import httpx
 def test_authenticated_trace():
     with httpx.Client(
         base_url="http://127.0.0.1:8000",
-        headers={"X-API-KEY": "ci-test-token"},
+        headers={"X-API-KEY": os.environ["API_TOKEN"]},
         trust_env=False,
         timeout=5,
     ) as client:

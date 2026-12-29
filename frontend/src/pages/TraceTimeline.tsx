@@ -12,6 +12,7 @@ import type { Trace } from "./TraceViewer";
 type TimelineStep = {
   id: string;
   index: number;
+  finding_indices: number[];
   verdict: "pass" | "fail" | "unknown";
 };
 const pageSize = 10;
@@ -72,9 +73,13 @@ export default function TraceTimeline({
         const trace = timeline.trace;
         if (active) {
           const steps: TimelineStep[] = timeline.positions.map(
-            ({ id, verdict }: TimelineStep, index: number) => ({
+            (
+              { id, verdict, finding_indices }: TimelineStep,
+              index: number,
+            ) => ({
               id,
               verdict,
+              finding_indices,
               index,
             }),
           );
@@ -106,14 +111,8 @@ export default function TraceTimeline({
   const points = all.slice(start, start + pageSize);
   const point = all[active],
     step = data?.trace.steps[active];
-  const rules = data?.trace.result?.results.filter((r) => {
-    if (r.evidence.step_numbers) return r.evidence.step_numbers.includes(active + 1);
-    const [root, key] = String(r.evidence.path)
-      .replaceAll("[", ".")
-      .replaceAll("]", "")
-      .split(".");
-    return root === "steps" && (key === step?.id || key === String(active));
-  });
+  const findings = data?.trace.result?.results ?? [];
+  const rules = point?.finding_indices.map((i) => findings[i]);
   return (
     <section className="space-y-5">
       <div className="flex items-center justify-between gap-2">
@@ -206,7 +205,9 @@ export default function TraceTimeline({
                   {rules?.map((r, i) => (
                     <div className="rule-pair" key={i}>
                       <div>
-                        {r.evidence.step_numbers ? "Forbidden action" : "Expected"}
+                        {r.evidence.step_numbers
+                          ? "Forbidden action"
+                          : "Expected"}
                         <pre>{ruleLabel(r.evidence.path, r.expected)}</pre>
                       </div>
                       <div>

@@ -10,7 +10,7 @@ from uuid import uuid4
 from pydantic import Field, field_validator
 
 from .models import Model, Step, redact_secrets
-from .storage import get_connection
+from .storage import get_connection, next_position, page_result
 
 Verdict = Literal["pass", "fail", "unknown"]
 
@@ -21,6 +21,8 @@ class ScenarioStep(Step):
     @field_validator("id", "agent_name")
     @classmethod
     def not_blank(cls, value):
+        if len(value) > 256:
+            raise ValueError("Use up to 256 characters")
         if not value.strip():
             raise ValueError("Required")
         return value
@@ -31,7 +33,7 @@ class Scenario(Model):
         default_factory=lambda: uuid4().hex, pattern=r"^[a-zA-Z0-9_-]{1,100}$"
     )
     name: str = Field(min_length=1, max_length=150)
-    description: str = ""
+    description: str = Field(default="", max_length=16384)
     steps: list[ScenarioStep] = Field(min_length=1, max_length=10000)
 
     @field_validator("name", mode="before")
@@ -75,7 +77,8 @@ def save(item: Scenario, *, create: bool, expected_revision=None):
         _guard(c, clean.id, expected_revision)
         if create:
             c.execute(
-                "INSERT INTO scenarios(name_key,payload,id) VALUES(?,?,?)", values
+                "INSERT INTO scenarios(rowid,name_key,payload,id) VALUES(?,?,?,?)",
+                (next_position(c), *values),
             )
         elif not c.execute(
             "UPDATE scenarios SET name_key=?,payload=? WHERE id=?", values
@@ -96,19 +99,23 @@ def _read_scenario(payload):
     return Scenario.model_validate(redact_secrets(json.loads(payload)))
 
 
-def list_all(limit=None, offset=0, with_revision=False):
+def list_all(limit=None, offset=0, with_revision=False, cursor=None):
+    ceiling = cursor - 1 if cursor else 2**63 - 1
+    size = -1 if limit is None else limit + int(cursor is not None)
     with closing(get_connection()) as c:
-        return [
-            {"scenario": _read_scenario(row[0]), "revision": row[1]}
+        rows = c.execute(
+            "SELECT seq,payload,revision FROM current_scenarios WHERE seq<=? ORDER BY seq DESC LIMIT ? OFFSET ?"
             if with_revision
-            else _read_scenario(row[0])
-            for row in c.execute(
-                "SELECT payload,revision FROM current_scenarios ORDER BY seq DESC LIMIT ? OFFSET ?"
-                if with_revision
-                else "SELECT payload FROM scenarios ORDER BY rowid DESC LIMIT ? OFFSET ?",
-                (-1 if limit is None else limit, offset),
-            )
-        ]
+            else "SELECT rowid,payload FROM scenarios WHERE rowid<=? ORDER BY rowid DESC LIMIT ? OFFSET ?",
+            (ceiling, size, offset),
+        ).fetchall()
+    items = [
+        {"scenario": _read_scenario(row[1]), "revision": row[2]}
+        if with_revision
+        else _read_scenario(row[1])
+        for row in rows[:limit]
+    ]
+    return items if cursor is None else page_result(rows, items, limit)
 
 
 def observed(step):

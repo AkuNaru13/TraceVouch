@@ -99,9 +99,8 @@ def main():
             expect(link).to_have_attribute("href", "/" + label.lower())
         page.get_by_label("Email", exact=True).fill(uuid4().hex + "@example.com")
         page.get_by_label("Password", exact=True).fill(uuid4().hex)
-        page.locator("summary").click()
         page.get_by_label("API key", exact=True).fill(
-            os.getenv("API_TOKEN", "dev-secret-token")
+            os.environ["API_TOKEN"]
         )
         page.get_by_role("button", name="Sign up", exact=True).click()
         with page.expect_response("**/scenarios/email-sent/run") as run:

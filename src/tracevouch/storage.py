@@ -17,14 +17,17 @@ DB = Path(os.getenv("TRACEVOUCH_DB", DATA / "tracevouch.db"))
 owner: ContextVar[str | None] = ContextVar("owner", default=None)
 
 
+def workspace_path(uid):
+    return DB.with_name(f"{DB.stem}-{uid}.db")
+
+
 def get_connection(*, shared=False):
     DB.parent.mkdir(exist_ok=True, parents=True)
     uid = owner.get()
-    con = sqlite3.connect(
-        DB if shared or not uid else DB.with_name(f"{DB.stem}-{uid}.db")
-    )
+    con = sqlite3.connect(DB if shared or not uid else workspace_path(uid))
     con.executescript("""
  PRAGMA foreign_keys=ON;
+ CREATE TABLE IF NOT EXISTS listing_clock(singleton INTEGER PRIMARY KEY, last_seq INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS usage_budgets(agent TEXT PRIMARY KEY, cents INTEGER NOT NULL, warning INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS scenarios(id TEXT PRIMARY KEY,name_key TEXT UNIQUE NOT NULL,payload JSON NOT NULL);
  CREATE TABLE IF NOT EXISTS scenario_runs(
@@ -102,6 +105,18 @@ def _store_verdict(db, trace, result_id, payload):
     )
 
 
+def next_position(db):
+    # SQLite reuses deleted rowids. Allocate in the same transaction as the
+    # insert and start above existing rows, including pre-upgrade databases.
+    return db.execute("""
+        INSERT INTO listing_clock VALUES(1, 1 + max(
+            coalesce((SELECT max(rowid) FROM traces), 0),
+            coalesce((SELECT max(rowid) FROM scenarios), 0)))
+        ON CONFLICT(singleton) DO UPDATE SET last_seq=max(last_seq+1,excluded.last_seq)
+        RETURNING last_seq
+    """).fetchone()[0]
+
+
 def write_trace(c, trace: Trace, *, replace=False) -> Trace:
     clean = Trace.model_validate(redact_secrets(trace.model_dump()))
     data = clean.model_dump()
@@ -113,7 +128,10 @@ def write_trace(c, trace: Trace, *, replace=False) -> Trace:
         c.execute("DELETE FROM steps WHERE trace_id=?", (clean.id,))
         c.execute("DELETE FROM trace_results WHERE trace_id=?", (clean.id,))
     else:
-        c.execute("INSERT INTO traces VALUES(?,?)", (clean.id, json.dumps(data)))
+        c.execute(
+            "INSERT INTO traces(rowid,id,payload) VALUES(?,?,?)",
+            (next_position(c), clean.id, json.dumps(data)),
+        )
     c.executemany(
         "INSERT INTO steps VALUES(?,?,?)",
         ((clean.id, i, json.dumps(s)) for i, s in enumerate(steps)),
@@ -206,7 +224,8 @@ def annotate_actions(result, steps):
         rule = finding.get("rule", {})
         if rule.get("op", rule.get("operator")) == "forbidden_action":
             finding["evidence"]["step_numbers"] = [
-                i for i, step in enumerate(steps, 1)
+                i
+                for i, step in enumerate(steps, 1)
                 if finding["status"] == "fail" and step["action"] == finding["expected"]
             ]
 
@@ -233,28 +252,39 @@ def scored_trace(trace_id, with_revision=False):
         return _scored(trace, with_revision, row[0] if row else None)
 
 
-def scored_traces(limit=-1, offset=0, with_revision=False):
+def page_result(rows, items, limit):
+    more = len(rows) > limit
+    return {
+        "items": items,
+        "has_more": more,
+        "next_cursor": str(rows[limit - 1][0]) if more else None,
+    }
+
+
+def scored_traces(limit=-1, offset=0, with_revision=False, cursor=None):
+    ceiling = cursor - 1 if cursor else 2**63 - 1
+    size = limit + 1 if cursor is not None else limit
     with closing(get_connection()) as c:
         c.execute("BEGIN")
         rows = c.execute(
             """
-            SELECT t.payload, (SELECT payload FROM trace_results WHERE trace_id=t.id ORDER BY id DESC LIMIT 1)
-            FROM traces t ORDER BY t.rowid DESC LIMIT ? OFFSET ?
+            SELECT t.rowid,t.payload, (SELECT payload FROM trace_results WHERE trace_id=t.id ORDER BY id DESC LIMIT 1)
+            FROM traces t WHERE t.rowid<=? ORDER BY t.rowid DESC LIMIT ? OFFSET ?
         """,
-            (limit, offset),
+            (ceiling, size, offset),
         ).fetchall()
         steps = {}
         for key, payload in c.execute(
             """
             SELECT trace_id,payload FROM steps WHERE trace_id IN
-            (SELECT id FROM traces ORDER BY rowid DESC LIMIT ? OFFSET ?)
+            (SELECT id FROM traces WHERE rowid<=? ORDER BY rowid DESC LIMIT ? OFFSET ?)
             ORDER BY trace_id,position
         """,
-            (limit, offset),
+            (ceiling, limit, offset),
         ):
             steps.setdefault(key, []).append(json.loads(payload))
         results = []
-        for payload, result in rows:
+        for _, payload, result in rows if cursor is None else rows[:limit]:
             data = json.loads(payload)
             data["steps"] = steps.get(data["id"], [])
             results.append(
@@ -262,7 +292,7 @@ def scored_traces(limit=-1, offset=0, with_revision=False):
                     Trace.model_validate(redact_secrets(data)), with_revision, result
                 )
             )
-        return results
+        return results if cursor is None else page_result(rows, results, limit)
 
 
 def dashboard(limit, offset, query, version, verdict, cursor=None):

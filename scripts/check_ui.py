@@ -10,9 +10,9 @@ with sync_playwright() as pw:
     page = browser.new_page()
     page.goto("http://127.0.0.1:5173/signup")
     page.get_by_label("Email", exact=True).fill(f"{uuid4().hex}@example.com")
-    page.get_by_label("Password", exact=True).fill(uuid4().hex)
+    password = uuid4().hex
+    page.get_by_label("Password", exact=True).fill(password)
     if key := os.getenv("API_TOKEN"):
-        page.locator("summary").click()
         page.get_by_label("API key", exact=True).fill(key)
     page.get_by_role("button", name="Sign up", exact=True).click()
     expect(page.get_by_text("Trace dashboard")).to_be_visible()
@@ -33,4 +33,10 @@ with sync_playwright() as pw:
         assert dl.value.path().stat().st_size > 0
     page.set_viewport_size({"width": 360, "height": 740})
     assert page.evaluate("document.body.scrollWidth <= window.innerWidth")
+    page.get_by_role("button", name="Account", exact=True).click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Password", exact=True).fill(password)
+    dialog.get_by_label("Type DELETE to confirm").fill("DELETE")
+    dialog.get_by_role("button", name="Delete account permanently").click()
+    expect(page).to_have_url("http://127.0.0.1:5173/login")
     browser.close()

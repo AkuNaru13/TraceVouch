@@ -88,7 +88,7 @@ legacy data. User files are named by server-generated UUID. Keep both the
 databases and the signing key private. Personal workspaces start empty.
 
 Use only a trusted, local browser. The tab stores credentials in sessionStorage.
-The API applies strict CSP with a Swagger-specific exception for its UI.
+The API applies CSP and serves no Swagger UI.
 No internal administrator interface exists. CSV parsing stays on the server
 using the standard Python CSV reader. React escapes displayed trace values.
 Do not expose the development server publicly.
@@ -103,7 +103,7 @@ Do not expose the development server publicly.
 
 ## Step 19 security review
 
-- [x] ✅ CSP applied across API routes, including errors. Swagger uses a per-response script nonce and allows jsDelivr styles.
+- [x] ✅ CSP applied across API routes, including errors. The OpenAPI schema requires the API key.
 - [x] ✅ Per-IP registration and login limits of 5 and 10 per minute. Verified HTTP 429, retry interval and window reset.
 - [x] ✅ Registration requires 8 or more characters, no whitespace and at most 72 UTF-8 bytes. Verified bcrypt cost 12 in source.
 - [x] ✅ pip-audit reported no known vulnerabilities and npm audit reported zero vulnerabilities.

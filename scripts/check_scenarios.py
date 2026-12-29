@@ -1,4 +1,4 @@
-"""Exercise a disposable Compose workspace using the default development key."""
+"""Exercise a disposable Compose workspace using a private test key."""
 
 import json
 import os
@@ -65,7 +65,7 @@ def check_report(browser, page, sdk, base):
 
 
 def main():
-    key = os.getenv("API_TOKEN", "dev-secret-token")
+    key = os.environ["API_TOKEN"]
     sdk = TraceVouchClient(api_key=key, agent_version="review-2.0")
     email = uuid4().hex + "@example.com"
     password = uuid4().hex
@@ -83,7 +83,6 @@ def main():
         for action in ("Sign up", "Log in"):
             page.get_by_label("Email", exact=True).fill(email)
             page.get_by_label("Password", exact=True).fill(password)
-            page.locator("summary").click()
             page.get_by_label("API key", exact=True).fill(key)
             page.get_by_role("button", name=action, exact=True).click()
             expect(page.get_by_text("Trace dashboard")).to_be_visible()
@@ -256,6 +255,8 @@ def main():
         trace["steps"][0]["action"] = "Changed"
         reply_only, masked, removed = (uuid4().hex for _ in range(3))
         original = {**trace, "steps": sdk.get_trace("order-cancel")["steps"]}
+        duplicate = uuid4().hex
+        sdk.upload_trace({**original, "id":duplicate})
         sdk.upload_trace({**original,"id":reply_only,"final_response":"Different reply"})
         sdk.upload_trace({**original,"id":masked,"final_response":{"password":"private-value"}})
         sdk.upload_trace({**original,"id":removed,"steps":original["steps"][:-1]})
@@ -271,7 +272,10 @@ def main():
                 expect(page.locator("main")).not_to_contain_text("private-value")
             if candidate == reply_only:
                 expect(page.get_by_text('"Different reply"',exact=True)).to_be_visible()
-        for candidate, status in [("order-cancel", "pass"), (trace["id"], "fail")]:
+        page.get_by_label("Candidate").select_option("order-cancel")
+        expect(page.get_by_role("button", name="Compare")).to_be_disabled()
+        expect(page.get_by_text("Choose two different recordings.")).to_be_visible()
+        for candidate, status in [(duplicate, "pass"), (trace["id"], "fail")]:
             page.get_by_label("Candidate").select_option(candidate)
             page.get_by_role("button", name="Compare").click()
             expect(page.locator("output")).to_have_text(status)
@@ -291,7 +295,7 @@ def main():
         page.get_by_label("Trace totals").get_by_role("button", name="Unknown").click()
         expect(page.get_by_label("Trace cards").locator("article")).to_have_count(0)
         page.get_by_label("Trace totals").get_by_role("button", name="Unscored").click()
-        expect(page.get_by_label("Trace cards").locator("article")).to_have_count(5)
+        expect(page.get_by_label("Trace cards").locator("article")).to_have_count(6)
         page.locator("article button").filter(has_text="View").first.click()
         expect(page.get_by_text("Execution timeline")).to_be_visible()
         expect(page.get_by_text("Back to dashboard")).to_be_visible()
@@ -534,6 +538,39 @@ def main():
         sdk.run_assertion("paging-20", [{**rule, "value":"check"}])
         page.reload()
         expect(page.get_by_text("Called at step 1.", exact=True)).to_be_visible()
+        sdk.upload_trace({"id":"numbered","name":"Numeric IDs","final_response":"ok",
+            "steps":[{"id":str(i),"agent_name":"A","action":"read","observation":"ok"} for i in (1,2)]})
+        sdk.run_assertion("numbered", [
+            {"path":"steps.1.action","op":"eq","value":"other"},
+            {"step_id":"2","path":"action","op":"eq","value":"write"}])
+        page.goto(base + "/timeline/numbered")
+        expect(page.locator(".rule-pair")).to_have_count(2)
+        page.get_by_role("button",name="Previous step").click()
+        expect(page.locator(".rule-pair")).to_have_count(0)
+        # Start with a whole page of distinct agents. Older traces introduce a match.
+        for i in range(20):
+            sdk.upload_trace({"id":f"unique-{i}","name":f"Unique {i}","final_response":"ok",
+                "steps":[{"id":"1","agent_name":f"Distinct {i}","action":"read","observation":"ok"}]})
+        page.goto(base + "/diff")
+        expect(page.get_by_label("Baseline")).to_have_value("unique-18")
+        page.get_by_role("button",name="Compare",exact=True).click()
+        expect(page.locator("section output")).to_be_visible()
+        page.get_by_role("button",name="Load older traces").click()
+        expect(page.get_by_label("Candidate").locator('option[value="numbered"]')).to_have_count(1)
+        expect(page.get_by_label("Baseline")).to_have_value("unique-18")
+        expect(page.get_by_label("Candidate")).to_have_value("unique-19")
+        expect(page.locator("section output")).to_be_visible()
+        fixtures = [{"name": f"Cursor {i}", "steps": [{
+            "id":"s","agent_name":"QA","action":"read",
+            "observation":"ok","expected_verdict":"pass",
+        }]} for i in range(101)]
+        imported = sdk._request("POST", "/scenarios/import", json=fixtures)
+        assert len(imported["created"]) == 101
+        expected = sdk.list_scenarios()
+        page.goto(base + "/scenarios")
+        expect(page.locator(".saved-case")).to_have_count(len(expected), timeout=15000)
+        expect(page.get_by_role("checkbox", name="Cursor 0", exact=True)).to_have_count(1)
+        print("Scenario editor loaded multiple cursor pages")
         page.get_by_role("button", name="Log out").click()
         expect(page).to_have_url(base + "/login", timeout=30_000)
         sdk.logout()

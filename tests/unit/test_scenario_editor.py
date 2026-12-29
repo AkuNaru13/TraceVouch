@@ -41,6 +41,7 @@ def test_invalid():
 
 @patch("tracevouch_sdk.client.httpx.request")
 def test_sdk(request):
+    request.return_value.json.return_value = {"items": [], "next_cursor": None}
     sdk = TraceVouchClient(api_key="custom")
     sdk.create_scenario("Review", "", [step])
     sdk.list_scenarios()

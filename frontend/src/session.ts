@@ -1,4 +1,4 @@
-export const key = () => sessionStorage.getItem("apiKey") || "dev-secret-token";
+export const key = () => sessionStorage.getItem("apiKey") || "";
 export function forget() {
   sessionStorage.removeItem("jwt");
   sessionStorage.removeItem("apiKey");

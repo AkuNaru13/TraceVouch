@@ -57,7 +57,10 @@ export default function VisualDiff({
 }) {
   const [selection, select] = useState<string[]>();
   const ids = selection ?? defaults(rows);
-  const [leftTrace, rightTrace] = ids.map(id => rows.find(row => row.id === id));
+  const [leftTrace, rightTrace] = ids.map((id) =>
+    rows.find((row) => row.id === id),
+  );
+  const same = !!ids[0] && ids[0] === ids[1];
   const [report, set] = useState<Comparison>();
   const pair = report ? [report.baseline, report.candidate] : [];
   const [error, fail] = useState("");
@@ -103,14 +106,13 @@ export default function VisualDiff({
         onChange={() => set(undefined)}
         onSubmit={async (e) => {
           e.preventDefault();
-          const data = new FormData(e.currentTarget);
+          if (same) return;
+          select(ids);
           fail("");
           wait(true);
           try {
             set(undefined);
-            const [baseline, candidate] = ["Baseline", "Candidate"].map((k) =>
-              encodeURIComponent(String(data.get(k))),
-            );
+            const [baseline, candidate] = ids.map(encodeURIComponent);
             set(await api("/traces/" + baseline + "/compare/" + candidate));
           } catch (err) {
             fail(String(err));
@@ -148,13 +150,17 @@ export default function VisualDiff({
         <button
           aria-label="Compare"
           className="btn btn-primary"
-          disabled={busy}
+          disabled={busy || same}
         >
           Compare
         </button>
       </form>
+      {same && <output>Choose two different recordings.</output>}
       {leftTrace && rightTrace && !related(leftTrace, rightTrace) && (
-        <output>These traces start with different agents. Check that they cover the same task before comparing.</output>
+        <output>
+          These traces start with different agents. Check that they cover the
+          same task before comparing.
+        </output>
       )}
       {error && <p role="alert">{error}</p>}
       {!rows.length && (

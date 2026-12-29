@@ -20,7 +20,7 @@ Test recorded agent actions locally. Check whether an email agent saved a draft 
 
 ## Daily trial guide
 
-1. Run `make up` with Docker or use the [native instructions](DEPLOY.md). Open [TraceVouch](http://localhost:5173) and choose **Create local account** to register locally.
+1. [Configure a private API_TOKEN](DEPLOY.md#quick-start) and run `make up` with Docker or use the [native instructions](DEPLOY.md). Open [TraceVouch](http://localhost:5173) and choose **Create local account** to register locally.
 2. Record a synthetic run or start with `frontend/public/sample.json`. Open **Import trace**, validate the file, choose **Save validated trace**. Use a fresh trace ID for subsequent days.
 3. Choose **Create Scenario from Trace**. Drag the step handle or use the arrow buttons to reorder. Save and run the scenario. **Duplicate scenario** creates an unsaved copy for the next comparison.
 4. On the dashboard, open a verdict for its rules, then choose **Timeline**. Scrub the timeline and export a PNG on desktop, or swipe between steps on mobile.
@@ -167,7 +167,7 @@ import os
 from pathlib import Path
 from tracevouch_sdk import TraceVouchClient
 
-client = TraceVouchClient(api_key=os.getenv("API_TOKEN", "dev-secret-token"))
+client = TraceVouchClient(api_key=os.environ["API_TOKEN"])
 trace = json.loads(Path("frontend/public/sample.json").read_text())
 print(client.validate_trace(trace)["valid"])
 print(client.import_trace_csv(",Publishing,Load page,pass,pass"))
@@ -276,7 +276,7 @@ import os
 from tracevouch_sdk import TraceVouchClient
 
 client = TraceVouchClient(api_key=os.environ["API_TOKEN"])
-page = client.list_scenarios(limit=20, offset=0)
+page = client.list_scenarios(limit=20)  # The SDK follows cursor pages automatically.
 if page:
     print(client.get_scenario(page[0]["id"]))
     print(client.run_scenarios([s["id"] for s in page]))
@@ -286,7 +286,7 @@ For an additional ESLint accessibility pass, install isolated development tools 
 
 ### Importing traces and comparing recordings
 
-After [Compose startup](#quick-start-with-docker-compose), open the following local pages. Set `API_TOKEN` in the ignored root `.env` before starting Compose, then enter the same key under **Custom API key** when signing up or logging in.
+After [Compose startup](#quick-start-with-docker-compose), open the following local pages. Set `API_TOKEN` in the ignored root `.env` before starting Compose, then enter the same key under **API key** when signing up or logging in.
 
 - [Scenarios](http://localhost:5173/scenarios) lets you add steps, edit IDs, save, run and delete fixtures. Names are unique after trimming and case folding. Saving persists masked JSON in SQLite. Unsaved drafts stay in memory only.
 - [Import trace](http://localhost:5173/import) previews JSON or CSV before saving. See [Trace import](#trace-import).
@@ -298,9 +298,9 @@ Run checks recorded observations without executing actions. An error gives fail.
 
 Install [Docker with Compose v2](https://docs.docker.com/get-docker/) and start Docker. Docker Engine on Linux is a free option. Check Docker Desktop licensing for your organization.
 
-1. From the checkout root, optionally copy `.env.example` to `.env` and uncomment and change `API_TOKEN`. Compose defaults to the public development key. Keep the services on loopback.
+1. Follow the [key setup](DEPLOY.md#quick-start) before starting Compose. Keep the services on loopback.
 2. Run `make up` or `docker compose up -d`. For a rebuild and startup checks, run `./scripts/dev-setup.sh`. The first dashboard startup installs packages in a named volume.
-3. Open [Swagger UI](http://localhost:8000/docs) and [the dashboard](http://localhost:5173). Use **Authorize** in Swagger with the configured key or `dev-secret-token`. Check [health](http://localhost:8000/health) or follow startup with `docker compose logs -f`.
+3. Open [the dashboard](http://localhost:5173) and enter your private key. Check [health](http://localhost:8000/health) or follow startup with `docker compose logs -f`.
 4. Run `make down` or `docker compose down` to stop. Both preserve the database. **`make reset` deletes the Compose volumes, including all stored traces.**
 
 After backend edits run `make build` then `make up`. Frontend edits are mounted directly. With the local Python environment activated, use `make test`, `make lint`, `make audit` or `./scripts/coverage.sh`. Coverage generates an HTML report in `htmlcov/` and a local badge. Live E2E tests use a separate disposable server.
@@ -314,9 +314,9 @@ docker build -t tracevouch:local .
 docker run --rm -p 127.0.0.1:8000:8000 -e API_TOKEN -v tracevouch-data:/app/data tracevouch:local
 ```
 
-The Docker `-e API_TOKEN` flag forwards the environment variable. You can also pass `-e API_TOKEN=your-private-value`. The image fallback `dev-token` is public. Use the same key in the SDK. Visit [health](http://127.0.0.1:8000/health) to check startup. The named volume persists SQLite data. CI builds and tests locally on the runner without publishing an image.
+The Docker `-e API_TOKEN` flag forwards the environment variable. Use the same key in the SDK. Visit [health](http://127.0.0.1:8000/health) to check startup. The named volume persists SQLite data. CI builds and tests locally on the runner without publishing an image.
 
-For the live integration test, start Uvicorn with `--env-file .env.test` and no existing API_TOKEN override. Run `pytest tests/e2e/test_integration.py -q` against this disposable server. Default pytest discovery excludes live tests.
+For the live integration test, start Uvicorn with a freshly generated `API_TOKEN` exported to both the server and test processes. Run `pytest tests/e2e/test_integration.py -q` against this disposable server. Default pytest discovery excludes live tests.
 
 ## Installation
 
@@ -392,16 +392,16 @@ Review the [threat model and incident response](SECURITY.md), [security and comp
 
 - New passwords require at least 8 characters, no whitespace and at most 72 UTF-8 bytes. Registration uses bcrypt cost 12. Login still accepts existing passphrases with spaces.
 - SQLite counts API-key-authorized registration and login attempts separately per client IP in fixed 60-second windows. Registration allows 5 attempts and login allows 10. A shared proxy can pool clients under one IP. Wait for the HTTP 429 `Retry-After` interval before retrying.
-- API responses deny framing, prevent MIME sniffing and use `strict-origin-when-cross-origin`. The CSP restricts connections and forms to the same origin, blocks objects and permits self-hosted scripts by default. Swagger at `/docs` uses a fresh script nonce and allows its stylesheet from jsDelivr. Swagger assets require network access.
+- API responses deny framing, prevent MIME sniffing and use `strict-origin-when-cross-origin`. The CSP restricts connections and forms to the same origin, blocks objects and permits self-hosted scripts by default. Interactive Swagger is disabled. Fetch `/openapi.json` with your API key.
 - Run `python scripts/audit.py` and `npm --prefix frontend audit --audit-level=high`. CI reports lower severities and blocks high or critical findings. Unclassified Python findings also block the build.
 
 ## Authentication
 
-Send the X-API-KEY header for all trace and scenario requests, including reads and replay. Health and OpenAPI metadata remain public. Missing or incorrect keys return 401. The default dev-secret-token is public and intended only for local development.
+Send the X-API-KEY header for all trace and scenario requests, including reads and replay. Health remains public. Missing or incorrect keys return 401. Without a configured server key, protected routes return 503.
 
-Set a private API_TOKEN before starting Uvicorn and restart after changes. For example, use `export API_TOKEN="my-secret"` in Bash or `$env:API_TOKEN="my-secret"` in PowerShell. Replace the example with a random private value and keep it out of Git.
+Set a private API_TOKEN before starting Uvicorn and restart after changes. Use at least 32 random printable ASCII characters without whitespace. See [local setup](DEPLOY.md#quick-start).
 
-The SDK sends the default automatically. For a custom key use `TraceVouchClient(api_key=os.environ["API_TOKEN"])` with os imported and the variable set in the client shell. Open [Sign up](http://127.0.0.1:5173/signup) to create a local account. The browser keeps the key and one-hour bearer token in tab-scoped session storage, accessible to JavaScript. Log out to revoke that session. A restart invalidates tokens unless you provide a stable random `JWT_SECRET` of at least 32 bytes. Keep the app on loopback.
+The SDK reads API_TOKEN from the environment. Alternatively use `TraceVouchClient(api_key=os.environ["API_TOKEN"])` with os imported and the variable set in the client shell. Open [Sign up](http://127.0.0.1:5173/signup) to create a local account. The browser keeps the key and one-hour bearer token in tab-scoped session storage, accessible to JavaScript. Log out to revoke that session. A restart invalidates tokens unless you provide a stable random `JWT_SECRET` of at least 32 bytes. Keep the app on loopback.
 
 API-key-only SDK calls use the original shared database. Sign in before uploading to see traces in your personal dashboard.
 

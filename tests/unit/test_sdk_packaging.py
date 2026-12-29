@@ -14,6 +14,7 @@ def test_headers():
 
 @patch("tracevouch_sdk.client.httpx.request")
 def test_requests(request):
+    request.return_value.json.return_value = {"items": [], "next_cursor": None}
     client = TraceVouchClient(api_key="synthetic")
     client.upload_trace({})
     client.list_traces()

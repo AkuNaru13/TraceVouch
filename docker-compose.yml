@@ -5,7 +5,7 @@ services:
       - "127.0.0.1:8000:8000"
     environment:
       JWT_SECRET: ${JWT_SECRET:-}
-      API_TOKEN: ${API_TOKEN:-dev-secret-token}
+      API_TOKEN: ${API_TOKEN:?Set a private API_TOKEN in .env}
     volumes:
       - tracevouch-data:/app/data
     healthcheck:

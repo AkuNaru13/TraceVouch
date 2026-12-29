@@ -33,6 +33,9 @@ with sync_playwright() as pw:
     expect(static.locator("#setup-guide")).to_be_visible()
     static.locator("main > img").evaluate("img => img.decode()")
     expect(static.locator("video track[kind=captions]")).to_have_attribute("srclang", "en")
+    static.goto(url + "policy.html")
+    expect(static.locator("#privacy")).to_be_visible()
+    expect(static.locator("#terms")).to_be_visible()
     static.close()
     for motion, width in [("reduce", 390), ("no-preference", 1280)]:
         demo = b.new_page(reduced_motion=motion, viewport={"width": width, "height": 844})

@@ -11,7 +11,7 @@ docker compose build
 docker compose up -d --remove-orphans
 
 cat <<'COMMANDS'
-API docs: http://localhost:8000/docs
+API schema: http://localhost:8000/openapi.json (requires X-API-KEY)
 Dashboard: http://localhost:5173 (first startup installs npm packages)
 Follow startup: docker compose logs -f
 Local checks: make test, make lint, make audit

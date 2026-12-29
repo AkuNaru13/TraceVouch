@@ -214,3 +214,28 @@ Comparison suggestions use loaded rows only. Agent identity cannot prove
 task equivalence, so both selectors remain editable.
 Local verification passed with 284 tests, lint, production build, browser
 scenarios, Edge, themes and SQLite backup checks.
+
+### v0.3.0 security and comparison checks
+
+Private installation keys are required. See DEPLOY.md and the remediation
+section in AUDIT.md for compatibility and retention details. Timeline
+evidence follows server-resolved finding indices. Comparisons require two
+different IDs and keep their submitted pair when more rows load.
+
+Local verification passed with 290 tests including 32 security tests,
+two separate live API tests, browser scenarios, Edge account deletion,
+theme and website accessibility checks, backup verification, lint, both
+production builds and the license guard. Bandit and five local Semgrep
+rules reported zero findings. Docker and remote CI were not run.
+
+### v0.3.0 stable trace and scenario lists
+
+Cursor pages advance strictly below the last returned position. A transactional
+SQLite counter prevents reuse after deletion and starts above existing rows.
+The SDK and scenario editor follow the cursor. Offset remains available for
+the initial page. Refresh for new rows. Updates and unread deletions remain
+visible between pages.
+
+Local checks passed with 295 tests, two live API checks, all 14 optional
+framework tests, lint, both production builds, website checks, multi-page
+editor smoke, authenticated Edge, themes and SQLite backup verification.

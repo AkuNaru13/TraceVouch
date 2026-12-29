@@ -1,6 +1,15 @@
 # Local HTTP API
 
-Hand-written OpenAPI 3.1 summary. The running service also generates /openapi.json.
+The running service provides the current schema at GET /openapi.json with X-API-KEY. The older hand-written summary below covers only part of the API.
+
+### v0.3.0 changes
+
+- GET /traces and GET /scenarios accept limit (1–100, default 100) and offset. Omit cursor for a legacy single-page array. Send cursor=0 to start a traversal and pass the returned next_cursor unchanged until it is null. Each cursor response contains items, has_more and next_cursor. Only the first request may use a nonzero offset. GET /traces/my and GET /scenarios/my use the same continuation format by default. Keep the workspace, resource and revision settings unchanged.
+- Each page reads older rows than the previous boundary. Later inserts appear on refresh. An unread row deleted before its page is requested disappears, and updates can appear on later pages. This is a stable traversal, not a frozen copy of all data. The SDK follows pages automatically.
+- Supply different recording IDs to compare. Identical IDs return 422. With include_trace=true, each timeline position has zero-based finding_indices into trace.result.results.
+- DELETE /traces/{id}?revision=… requires a signed-in session. Use trace_revision from GET /traces/by-id/{id}?with_revision=true. A stale revision returns 409.
+- POST /auth/delete requires a signed-in session and JSON fields password and confirm. The confirmation must be the literal DELETE. This permanently removes the personal workspace records and revokes the account's sessions.
+- Usage limits return 429 with Retry-After. Missing installation configuration returns 503 on protected endpoints.
 
 ```yaml
 openapi: 3.1.0

@@ -22,7 +22,7 @@ graph LR
 
 | STRIDE concern | Control | Residual risk or operator action |
 | --- | --- | --- |
-| Spoofing | API key, bcrypt cost 12, signed one-hour JWT with server-side session checks | Replace the public development token. Protect the browser tab and JWT secret. |
+| Spoofing | API key, bcrypt cost 12, signed one-hour JWT with server-side session checks | Generate a separate API_TOKEN per installation. Protect the browser tab and JWT secret. |
 | Tampering | Bound SQL values, validated requests, signature verification | A local filesystem writer can change the database. Protect backups. |
 | Repudiation | Local CSP events and session records | Logs are neither tamper-proof nor a complete audit trail. |
 | Information disclosure | Trace redaction, separate user databases, no-store responses | SQLite files are unencrypted. Use OS file permissions and disk encryption. No TLS is configured. Keep HTTP on loopback. |
@@ -33,7 +33,7 @@ graph LR
 
 | Area | Implemented control | Operator check or limitation |
 | --- | --- | --- |
-| Authentication bypass | Protected routes require an API key. Signed-in routes also check an HS256 JWT and an active SQLite session. | Set a private `API_TOKEN` before startup. Revoke sessions on logout. The public fallback provides no meaningful protection against local callers. |
+| Authentication bypass | Protected routes require an API key. Signed-in routes also check an HS256 JWT and an active SQLite session. | Set a private `API_TOKEN` before startup. Revoke sessions on logout. No key is supplied by default. |
 | Passwords and sessions | bcrypt cost 12, minimum 8 characters, no whitespace, 72 UTF-8 bytes maximum for registration. One-hour token and session expiry. | Browser credentials live in session storage. A script executing in that origin can read them. |
 | Rate limiting | SQLite tracks attempts per client IP and endpoint in 60-second windows. Register 5, login 10, then 429. | Shared proxies may pool callers. Restarting the API does not clear persisted counters. |
 | SQL injection and XSS | SQL parameters keep data separate from statements. React renders imported strings as text. | Retest both paths when introducing query builders or HTML renderers. |
@@ -45,7 +45,7 @@ graph LR
 
 Authenticated writes use explicit headers. Browsers do not attach the bearer token as a cookie, reducing conventional CSRF exposure. API origin and content-type checks add protection. XSS could still read tab storage. Render imported actions as text.
 
-FastAPI sets CSP, framing, MIME and referrer headers. FastAPI and Vite dev and preview allow same-origin scripts and inline styles. Tailwind compiles locally. Swagger uses a nonce and external assets. Independent static hosts must set the frontend response headers documented in SECURITY_COMPLIANCE_REPORT.md.
+FastAPI sets CSP, framing, MIME and referrer headers. FastAPI and Vite dev and preview allow same-origin scripts and inline styles. Tailwind compiles locally. The OpenAPI schema requires the API key and Swagger UI is disabled. Independent static hosts must set the frontend response headers documented in SECURITY_COMPLIANCE_REPORT.md.
 
 The API sends `report-uri /csp-report`. The unauthenticated receiver accepts JSON and application/csp-report up to 16 KiB. It keeps a timestamp and allowlisted directive and blocking categories. It discards URLs, script samples and policy contents. Treat these as untrusted hints. The single-process logger rotates `logs/csp.log` at 256 KiB with three backups. Container logs here are ephemeral.
 
@@ -73,3 +73,11 @@ These are scoped local defensive checks with synthetic data. They do not constit
 3. From a trusted environment rotate API_TOKEN and JWT_SECRET, revoke affected sessions and reset affected credentials. Review exports and backups for exposed data.
 4. Fix the cause and restore only verified clean data. Repeat the scans and smoke checks before restarting on loopback.
 5. Document scope, corrective actions and any required notifications with the owner. Report suspected defects privately to the maintainer with a minimal synthetic reproduction.
+
+## Local account and retention controls
+
+Only give the installation key to trusted users. The shared SDK workspace is available to all key holders. Never expose this local service as a public multi-tenant API. Use the launch commands in DEPLOY.md with forwarded-header trust disabled.
+
+The API limits reads to 600 and writes to 240 per minute per workspace. Address limits are twice those values. Auth actions have separate limits. Failed sign-in events contain timestamps and event names. Subsequent security events prune entries older than 30 days. Rate counters are pruned after their window on subsequent use.
+
+Use Account to erase personal records. The password and the word DELETE are required. Sessions, traces, evidence, scenarios, run history, baselines and budgets are removed in a transaction. The empty workspace file remains retired. Shared SDK data, backups, logs and exports have separate lifecycles. Keep backups encrypted, set a deletion deadline and reapply erasures before using a restored database.

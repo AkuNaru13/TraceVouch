@@ -24,10 +24,14 @@ def test_headers_on_success_errors_and_docs(monkeypatch):
         "report-uri /csp-report",
     } <= {rule.strip() for rule in directives}
     docs = c.get("/docs")
-    assert docs.status_code == 200
-    nonce = docs.headers["Content-Security-Policy"].split("'nonce-")[1].split("'")[0]
-    assert docs.text.count(f'nonce="{nonce}"') == 2
-    assert nonce not in c.get("/docs").text
+    assert docs.status_code == 404
+    assert c.get("/openapi.json").status_code == 401
+    assert (
+        "/traces"
+        in c.get("/openapi.json", headers={"X-API-KEY": "dev-secret-token"}).json()[
+            "paths"
+        ]
+    )
 
     def fail(*args):
         raise RuntimeError("private")

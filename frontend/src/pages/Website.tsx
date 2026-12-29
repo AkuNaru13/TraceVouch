@@ -497,6 +497,8 @@ export default function Website() {
         <a href={base} className="footer-mark">
           <img src={logo} alt="" width="28" height="28" /> TraceVouch
         </a>
+        <a href={base + "policy.html#privacy"}>Privacy</a>
+        <a href={base + "policy.html#terms"}>Terms</a>
         <a href={base + "contact/"}>Get in touch</a>
         <a href={repo + "/tree/main/src/sdk"}>Python SDK</a>
         <a href={repo + "/releases/latest"}>Releases</a>

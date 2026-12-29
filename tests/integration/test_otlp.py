@@ -428,7 +428,13 @@ def test_compare_uses_one_snapshot(client, monkeypatch):
 
     root = span(**{"gen_ai.agent.name": "Planner"})
     child = span(CHILD, ROOT, **{"gen_ai.tool.name": "send"})
-    assert client.post("/v1/traces", json=batch(root)).status_code == 200
+    baseline = "cd" * 16
+    assert (
+        client.post(
+            "/v1/traces", json=batch(root, {**root, "traceId": baseline})
+        ).status_code
+        == 200
+    )
     for db in storage.DB.parent.glob("test-*.db"):
         with closing(sqlite3.connect(db)) as conn:
             assert conn.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
@@ -444,9 +450,10 @@ def test_compare_uses_one_snapshot(client, monkeypatch):
         return trace
 
     monkeypatch.setattr(storage, "read", between)
-    report = client.get(f"/traces/{TRACE}/compare/{TRACE}").json()
+    assert client.get(f"/traces/{TRACE}/compare/{TRACE}").status_code == 422
+    report = client.get(f"/traces/{baseline}/compare/{TRACE}").json()
     assert updated and report["comparison"]["verdict"] == "pass"
-    assert report["baseline_revision"] == report["candidate_revision"]
+    assert report["baseline"]["id"] != report["candidate"]["id"]
     assert report["candidate"]["steps"][0]["action"] == "Planner"
     assert client.get("/traces/" + TRACE).json()["steps"][0]["action"] == "send"
 

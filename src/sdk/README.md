@@ -12,7 +12,7 @@ published 0.2.1 artifacts predate these decorators.
 import os
 from tracevouch_sdk import TraceVouchClient
 
-client = TraceVouchClient(api_key=os.getenv("API_TOKEN", "dev-secret-token"))
+client = TraceVouchClient(api_key=os.environ["API_TOKEN"])
 client.login(os.environ["TRACEVOUCH_EMAIL"], os.environ["TRACEVOUCH_PASSWORD"])
 
 @client.tool()
@@ -252,7 +252,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from tracevouch_sdk import TraceVouchClient
 
-client = TraceVouchClient(api_key=os.getenv("API_TOKEN", "dev-secret-token"))
+client = TraceVouchClient(api_key=os.environ["API_TOKEN"])
 client.login(os.environ["TRACEVOUCH_EMAIL"], os.environ["TRACEVOUCH_PASSWORD"])
 provider = TracerProvider()
 exporter = OTLPSpanExporter(**client.otlp_http_options())
@@ -393,7 +393,7 @@ the root finishes loses the recording. Each graph resume is a new invocation.
 
 ## Authentication
 
-The client sends `X-API-KEY` to `http://127.0.0.1:8000` by default. Set `API_TOKEN` in both shells before starting the server and running this example. The public fallback `dev-secret-token` is for local development only.
+The client sends `X-API-KEY` to `http://127.0.0.1:8000` by default. Set `API_TOKEN` in both shells before starting the server and running this example. There is no built-in key.
 
 ## Scenario baselines
 
@@ -453,5 +453,7 @@ To restore a reviewed snapshot, call
 new revision if the content differs. Scenario deletion also removes history.
 
 ## Stored scenarios
+
+Both `client.list_traces()` and `client.list_scenarios()` follow cursor pages automatically. A limit caps the total results. An optional offset skips rows only at the start. For manual paging, call `client.list_my_traces(limit=20)` or `client.list_my_scenarios(limit=20)`, then pass `cursor=page["next_cursor"]` to the same method until the cursor is null. Start again to include newer records. Upgrade the API and SDK together for multi-page lists.
 
 Use `client.list_scenarios()`, `client.create_scenario(name, description, steps)`, `client.update_scenario(id, payload)`, `client.run_scenario(id)` and `client.delete_scenario(id)`. Each step needs an expected_verdict of pass, fail or unknown. Updates replace the full scenario. Run returns the observed verdict and a separate matched flag.

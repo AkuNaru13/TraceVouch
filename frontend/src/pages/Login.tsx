@@ -9,7 +9,6 @@ import {
   LockKeyhole,
   Mail,
   Monitor,
-  ChevronRight,
 } from "lucide-react";
 import "./auth.css";
 import logo from "../assets/logo/tracevouch.svg";
@@ -33,9 +32,7 @@ export default function Login({ signup = false }) {
             <br />
             <span>agent do?</span>
           </p>
-          <div>
-            Follow a run from the first tool call to the final reply.
-          </div>
+          <div>Follow a run from the first tool call to the final reply.</div>
         </div>
         <TraceWave />
         <div className="auth-local">
@@ -56,7 +53,7 @@ export default function Login({ signup = false }) {
           setBusy(true);
           setError("");
           try {
-            const key = String(data.get("key") || "dev-secret-token");
+            const key = String(data.get("key") || "").trim();
             const r = await fetch(
               "/api/auth/" + (signup ? "register" : "login"),
               {
@@ -69,6 +66,7 @@ export default function Login({ signup = false }) {
                 body: JSON.stringify({
                   email: data.get("email"),
                   password: data.get("password"),
+                  ...(signup ? { website: data.get("website") } : {}),
                 }),
               },
             );
@@ -145,25 +143,32 @@ export default function Login({ signup = false }) {
             </p>
           )}
         </div>
-        <details>
-          <summary>
-            <KeyRound size={16} />
-            Custom API key
-            <ChevronRight size={15} />
-          </summary>
-          <p>Leave blank unless you set API_TOKEN on the server.</p>
+        <div>
           <label htmlFor="key">API key</label>
           <div className="auth-field">
             <KeyRound size={18} aria-hidden="true" />
             <input
+              required
               id="key"
               type="password"
               name="key"
               autoComplete="off"
-              placeholder="Default development key"
+              placeholder="API_TOKEN from your server"
             />
           </div>
-        </details>
+        </div>
+        {signup && (
+          <>
+            <label hidden>
+              Leave empty
+              <input name="website" tabIndex={-1} autoComplete="off" />
+            </label>
+            <p>
+              <a href="/policy.html#privacy">Privacy</a> ·{" "}
+              <a href="/policy.html#terms">Terms of use</a>
+            </p>
+          </>
+        )}
         {error && (
           <p role="alert" className="fail">
             {error}

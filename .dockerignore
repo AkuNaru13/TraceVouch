@@ -15,6 +15,7 @@ data/*
 data/demos/*
 !data/demos/order_cancel.json
 **/*.db
+**/*.limits*
 **/.DS_Store
 **/dist
 **/build

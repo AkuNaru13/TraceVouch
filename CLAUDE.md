@@ -3,4 +3,4 @@ Follow AGENTS.md for project boundaries. Use the project virtual environment and
 
 ## Known risks
 
-Development keys are public. Use a private API_TOKEN for real data and keep the API on loopback. Redaction is key-based and cannot detect all free-text secrets. SQLite and baselines persist unencrypted. Never reset a populated Compose project without explicit approval. Replay checks recorded evidence only.
+No built-in key. Configure a random API_TOKEN of 32+ characters and keep the API on loopback. Redaction is key-based and cannot detect all free-text secrets. SQLite and baselines persist unencrypted. Never reset a populated Compose project without explicit approval. Replay checks recorded evidence only.

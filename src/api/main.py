@@ -3,10 +3,10 @@
 
 import json
 import logging
+from contextlib import closing
 from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from secrets import token_urlsafe
 from sqlite3 import IntegrityError
 from typing import Annotated, Any
 from uuid import uuid4
@@ -15,8 +15,7 @@ from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Query, Req
 from fastapi import Path as FastPath
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import JSONResponse, Response
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders
@@ -33,7 +32,13 @@ from src.tracevouch.models import Trace, redact_secrets
 from src.tracevouch.replay import compare_with_baseline, replay_trace
 from src.tracevouch.scenario import ScenarioMismatchError, run_scenario
 
-app = FastAPI(title="TraceVouch", version=__version__, docs_url=None, redoc_url=None)
+app = FastAPI(
+    title="TraceVouch",
+    version=__version__,
+    openapi_url=None,
+    docs_url=None,
+    redoc_url=None,
+)
 app.add_middleware(
     TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"]
 )
@@ -61,20 +66,6 @@ async def server_error(request, exc):
     )
 
 
-@app.get("/docs", include_in_schema=False)
-def swagger(request: Request):
-    nonce = token_urlsafe(24)
-    request.state.swagger_nonce = nonce
-    page = get_swagger_ui_html(
-        openapi_url="/openapi.json",
-        title="TraceVouch API",
-        swagger_favicon_url="data:,",
-    )
-    return HTMLResponse(
-        page.body.decode().replace("<script", f'<script nonce="{nonce}"')
-    )
-
-
 class Guard:
     def __init__(self, app):
         self.app = app
@@ -89,14 +80,6 @@ class Guard:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
                 headers.update(SECURITY_HEADERS)
-                nonce = scope.get("state", {}).get("swagger_nonce")
-                if nonce:
-                    policy = SECURITY_HEADERS["Content-Security-Policy"]
-                    headers["Content-Security-Policy"] = policy.replace(
-                        "script-src 'self'", f"script-src 'self' 'nonce-{nonce}'"
-                    ).replace(
-                        "style-src 'self'", "style-src 'self' https://cdn.jsdelivr.net"
-                    )
             await downstream(message)
 
         async def forward(request):
@@ -212,7 +195,20 @@ def healthz():
     return {"status": "ok"}
 
 
-protected = APIRouter(dependencies=[Depends(verify_api_key), Depends(auth.workspace)])
+protected = APIRouter(
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(auth.workspace),
+        Depends(auth.workload),
+    ]
+)
+
+
+@protected.get("/openapi.json", include_in_schema=False)
+def schema():
+    return app.openapi()
+
+
 for action in (auth.register, auth.login):
     protected.add_api_route(
         "/auth/" + action.__name__,
@@ -221,6 +217,13 @@ for action in (auth.register, auth.login):
         dependencies=[Depends(auth.throttle)],
     )
 protected.add_api_route("/auth/logout", auth.logout, methods=["POST"], status_code=204)
+
+
+@protected.post("/auth/delete", status_code=204, dependencies=[Depends(auth.throttle)])
+def delete_account(
+    body: auth.Erasure, user: Annotated[auth.User, Depends(auth.get_current_user)]
+):
+    auth.erase_account(body, user)
 
 
 @protected.get("/auth/me")
@@ -267,8 +270,8 @@ def configure_budget(budget: usage.Budget):
 @protected.get("/dashboard/traces", dependencies=private)
 def dashboard(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
-    offset: Annotated[int, Query(ge=0)] = 0,
-    q: str = "",
+    offset: Annotated[int, Query(ge=0, le=2147483647)] = 0,
+    q: Annotated[str, Query(max_length=512)] = "",
     version: str = "*",
     verdict: str = "",
     cursor: Annotated[str | None, Query(pattern=r"^[0-9]{1,18}\.[0-9]{1,18}$")] = None,
@@ -278,23 +281,32 @@ def dashboard(
     return storage.dashboard(limit, offset, q, version, verdict, cursor)
 
 
+ListingCursor = Annotated[int | None, Query(ge=0, le=2**63 - 1)]
+
+
+def listing(reader, limit, offset, with_revision, cursor):
+    if cursor and offset:
+        raise HTTPException(422, "Offset is only valid on the first page")
+    return reader(limit, offset, with_revision, cursor)
+
+
 @protected.get("/traces/my", dependencies=private)
 def mine(
     limit: int = Query(20, ge=1, le=100),
-    offset: int = Query(0, ge=0),
+    offset: int = Query(0, ge=0, le=2147483647),
     with_revision: bool = False,
+    cursor: ListingCursor = 0,
 ):
-    rows = storage.scored_traces(limit + 1, offset, with_revision)
-    return {
-        "items": rows[:limit],
-        "has_more": len(rows) > limit,
-    }
+    return listing(storage.scored_traces, limit, offset, with_revision, cursor)
 
 
 @protected.get("/scenarios/my", dependencies=private)
-def my_scenarios(limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0)):
-    rows = editor.list_all(limit + 1, offset)
-    return {"items": rows[:limit], "has_more": len(rows) > limit}
+def my_scenarios(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0, le=2147483647),
+    cursor: ListingCursor = 0,
+):
+    return listing(editor.list_all, limit, offset, False, cursor)
 
 
 @protected.get("/traces/{id}/visualize", dependencies=private)
@@ -306,17 +318,18 @@ def visualize(id: str, include_trace: bool = False):
     positions = []
 
     by_step = {}
-    for finding in findings:
+    for index, finding in enumerate(findings):
         evidence = finding["evidence"]
         if "step_numbers" in evidence:
             for number in evidence["step_numbers"]:
-                by_step.setdefault(steps[number - 1]["id"], []).append(finding["status"])
+                by_step.setdefault(steps[number - 1]["id"], []).append(index)
             continue
         target = target_step(trace, finding.get("rule") or finding["evidence"])
         if isinstance(target, dict):
-            by_step.setdefault(target["id"], []).append(finding["status"])
+            by_step.setdefault(target["id"], []).append(index)
     for i, step in enumerate(steps):
-        statuses = by_step.get(step["id"], [])
+        indices = by_step.get(step["id"], [])
+        statuses = [findings[j]["status"] for j in indices]
         verdict = (
             "fail"
             if step["error"] or "fail" in statuses
@@ -325,6 +338,8 @@ def visualize(id: str, include_trace: bool = False):
             else "unknown"
         )
         positions.append({"id": step["id"], "z": i, "verdict": verdict})
+        if include_trace:
+            positions[-1]["finding_indices"] = indices
     return {"positions": positions, **({"trace": trace} if include_trace else {})}
 
 
@@ -339,6 +354,10 @@ def inspect_trace(payload):
     if not isinstance(payload, dict) or payload.get("allow_empty"):
         raise ValueError("Expected a trace object with at least one step")
     trace = Trace.model_validate(redact_secrets(payload))
+    if not trace.name.strip() or len(trace.name) > 256 or len(trace.steps) > 10000:
+        raise ValueError("Use a trace name of 1–256 characters and at most 10000 steps")
+    if any(len(step.agent_name) > 256 for step in trace.steps):
+        raise ValueError("Agent names must be at most 256 characters")
     list(usage.calls(trace.metadata))
     execute_trace(trace)
     return trace
@@ -393,8 +412,12 @@ def upload(trace: dict):
 
 
 @protected.get("/traces")
-def traces():
-    return storage.scored_traces()
+def traces(
+    limit: Annotated[int, Query(ge=1, le=100)] = 100,
+    offset: Annotated[int, Query(ge=0, le=2147483647)] = 0,
+    cursor: ListingCursor = None,
+):
+    return listing(storage.scored_traces, limit, offset, False, cursor)
 
 
 @protected.get("/traces/by-id/{id}")
@@ -404,6 +427,18 @@ def get(id: str, with_revision: bool = False):
     if trace is None:
         raise HTTPException(404, "Unknown trace")
     return trace
+
+
+@protected.delete("/traces/{id}", status_code=204, dependencies=private)
+def delete_trace(id: str, revision: Annotated[str, Query(min_length=1)]):
+    with closing(storage.get_connection()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        trace = storage._get(db, id)
+        if trace is None:
+            raise HTTPException(404, "Unknown trace")
+        if revision != storage.trace_revision(trace):
+            raise HTTPException(409, "Trace changed. Reload before deleting.")
+        db.execute("DELETE FROM traces WHERE id=?", (id,))
 
 
 @protected.post("/traces/{id}/assert")
@@ -424,6 +459,8 @@ def check(id: str, body: dict | list[dict]):
         or not all(isinstance(r, dict) for r in rules)
     ):
         raise HTTPException(422, "Invalid rules")
+    if any(len(str(r.get("path", r.get("field", "")))) > 1024 for r in rules):
+        raise HTTPException(422, "Rule path exceeds 1024 characters")
     snapshot = trace.model_dump()
     result = evaluate(snapshot, rules)
     storage.annotate_actions(result, snapshot["steps"])
@@ -434,6 +471,8 @@ def check(id: str, body: dict | list[dict]):
 
 @protected.get("/traces/{baseline_id}/compare/{candidate_id}")
 def compare_traces(baseline_id: str, candidate_id: str):
+    if baseline_id == candidate_id:
+        raise HTTPException(422, "Choose two different recordings")
     first, second = storage.trace_pair(baseline_id, candidate_id)
     if first is None or second is None:
         raise HTTPException(404, "Unknown trace")
@@ -467,11 +506,12 @@ ExpectedRevision = Annotated[int | None, Query(ge=1, le=2147483647)]
 
 @protected.get("/scenarios")
 def scenarios(
-    limit: Annotated[int | None, Query(ge=1)] = None,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 100,
+    offset: Annotated[int, Query(ge=0, le=2147483647)] = 0,
     with_revision: bool = False,
+    cursor: ListingCursor = None,
 ):
-    return editor.list_all(limit, offset, with_revision)
+    return listing(editor.list_all, limit, offset, with_revision, cursor)
 
 
 @protected.get("/scenarios/{id}")
@@ -579,7 +619,7 @@ def validate_scenario(payload: Annotated[Any, Body()] = None):
 
 
 @protected.post("/scenarios/import")
-def import_scenarios(payload: list[Any]):
+def import_scenarios(payload: Annotated[list[Any], Body(max_length=500)]):
     created, errors = [], []
     skipped = 0
     for index, record in enumerate(payload, 1):
@@ -648,7 +688,7 @@ def scenario(
                 return report
             raise HTTPException(404, "Unknown scenario")
         t = demo_agent.run(id)
-        t.id = id + "-" + uuid4().hex[:8]
+        t.id = id + "-" + uuid4().hex
         execute_trace(t)
         t.metadata["saved_at"] = datetime.now(timezone.utc).isoformat()
         storage.save_trace(t)

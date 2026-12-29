@@ -22,7 +22,7 @@ def test_live_api():
         assert response.json() == {"ok": True}
         assert client.get("/traces").status_code == 401
         traces = client.get(
-            "/traces", headers={"X-API-KEY": os.getenv("API_TOKEN", "dev-secret-token")}
+            "/traces", headers={"X-API-KEY": os.environ["API_TOKEN"]}
         )
         assert traces.status_code == 200
         assert isinstance(traces.json(), list)

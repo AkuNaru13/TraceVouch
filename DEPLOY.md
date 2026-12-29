@@ -9,7 +9,9 @@ Use Git, GNU Make, Bash, curl, Python 3.13 and Node.js 22.12+ with npm. The SDK 
 
 ## Quick start
 
-Extract the archive into an empty folder and work from that folder. With Docker run `make up`. Stop with `make down`.
+Extract the archive into an empty folder and work from that folder. Generate a random key privately with `python -c "import secrets; print(secrets.token_urlsafe(32))"` and save it in your password manager. Use a different key per installation. In the ignored root `.env`, set `API_TOKEN` to that value (at least 32 printable ASCII characters without spaces). Keep this file private. Anyone with the key can register and use the shared SDK workspace.
+
+With Docker run `make up`. Stop with `make down`.
 
 For native use, install development dependencies too. The frontend lockfile includes axe-core for browser checks. Do not use `--omit=dev`.
 
@@ -21,7 +23,7 @@ Run from the extracted project root. These commands work without activating the 
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 npm.cmd --prefix frontend ci
-.\.venv\Scripts\python.exe -m uvicorn src.api.main:app --host 127.0.0.1 --port 8000
+.\.venv\Scripts\python.exe -m uvicorn src.api.main:app --env-file .env --no-proxy-headers --host 127.0.0.1 --port 8000
 ```
 
 In a second PowerShell window at the same root, run `npm.cmd --prefix frontend run dev -- --host 127.0.0.1 --port 5173`. Stop both servers with Ctrl+C before verification.
@@ -38,7 +40,7 @@ npm --prefix frontend ci
 Start both services from the activated shell.
 
 ```bash
-uvicorn src.api.main:app --host 127.0.0.1 --port 8000 &
+uvicorn src.api.main:app --env-file .env --no-proxy-headers --host 127.0.0.1 --port 8000 &
 (cd frontend && npm run dev -- --host 127.0.0.1 --port 5173)
 ```
 
