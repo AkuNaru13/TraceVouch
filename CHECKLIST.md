@@ -9,6 +9,8 @@
 - [x] The [upgrade rehearsal](DEPLOY.md#upgrade-from-v021) preserved the account, saved scenario and all three verdicts. A new trace persisted after restart. The previous version reopened the backup.
 - [x] [Security checks](SECURITY_COMPLIANCE_REPORT.md) passed for the local candidate.
 
+Before uploading, run `python scripts/check_release.py path/to/assets` against the final wheel, SDK source distribution and SHA256SUMS. Stop on any mismatch. Repeat against a fresh download after publication. CI checks versions, release notes and the manifest verifier without needing a published release. Keep build hashes out of the notes.
+
 For each release, verify the clean source archive includes `requirements-frameworks.txt`, check the wheel and source distribution against `SHA256SUMS`, and install each independently. Keep the data backup until the upgraded workspace has been verified. Docker volume migration requires a separate rehearsal for the installation being upgraded.
 
 ## Historical records before v0.3.0

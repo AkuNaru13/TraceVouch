@@ -20,6 +20,8 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin 5bbaac219cecd35170fad345e4ba8aad4350905f
           python scripts/check_upgrade.py
+      - name: Check release notes and version consistency
+        run: python scripts/check_release.py
       - name: Check dependency licenses
         run: python scripts/check_licenses.py
       - run: ruff check .
