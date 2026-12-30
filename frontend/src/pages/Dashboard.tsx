@@ -15,6 +15,14 @@ import ListTree from "lucide-react/icons/list-tree";
 import { useState, useEffect, useMemo } from "react";
 import TraceViewer, { TraceID, type Trace } from "./TraceViewer";
 import { api } from "../session";
+const verdictFilters = [
+  { value: "", label: "All traces", Icon: Layers },
+  { value: "pass", label: "Pass", Icon: CircleCheck },
+  { value: "fail", label: "Fail", Icon: CircleX },
+  { value: "unknown", label: "Unknown", Icon: CircleHelp },
+  { value: "unscored", label: "Unscored", Icon: CircleDashed },
+];
+
 export type Summary = Pick<Trace, "name" | "id" | "metadata"> & {
   agent_name?: string;
   step_count: number;
@@ -170,13 +178,7 @@ export default function Dashboard({
           {hasTraces && (
             <>
               <section aria-label="Trace totals" className="trace-totals">
-                {[
-                  { value: "", label: "All traces", Icon: Layers },
-                  { value: "pass", label: "Pass", Icon: CircleCheck },
-                  { value: "fail", label: "Fail", Icon: CircleX },
-                  { value: "unknown", label: "Unknown", Icon: CircleHelp },
-                  { value: "unscored", label: "Unscored", Icon: CircleDashed },
-                ].map(({ value, label, Icon }) => (
+                {verdictFilters.map(({ value, label, Icon }) => (
                   <button
                     key={label}
                     aria-pressed={filter === value}
@@ -269,9 +271,11 @@ export default function Dashboard({
         <div className="trace-rows panel divide-y divide-[var(--line)] empty:hidden">
           {visible.map((t) => {
             const v = t.result?.verdict ?? "unscored";
+            const Icon = verdictFilters.find((entry) => entry.value === v)?.Icon ?? CircleDashed;
             return (
               <article
                 data-verdict={v}
+                aria-current={preview?.id === t.id ? "true" : undefined}
                 key={t.id}
                 className="flex items-center flex-wrap gap-3 sm:gap-6 px-4 py-4 hover:bg-[var(--soft)] focus-within:bg-[var(--soft)]"
               >
@@ -315,6 +319,7 @@ export default function Dashboard({
                     popoverTarget={"rules-" + t.id}
                     className={"cursor-pointer badge " + v}
                   >
+                    <Icon aria-hidden="true" size={15} />
                     {v} <ChevronDown size={14} aria-hidden="true" />
                   </button>
                   <div

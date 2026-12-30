@@ -246,6 +246,15 @@ def main():
         validate.click()
         expect(page.get_by_text("Validated · Not saved")).to_be_visible()
         expect(upload).to_have_value(r"C:\fakepath\sample.json")
+        actions = page.get_by_role("list", name="Recorded actions")
+        expect(actions.locator("strong")).to_have_text(
+            ["Read thread", "Compose reply", "Send email"]
+        )
+        raw = page.locator(".preview-json pre")
+        expect(raw).to_be_hidden()
+        page.get_by_text("View validated JSON", exact=True).click()
+        expect(raw).to_be_visible()
+        assert json.loads(raw.inner_text())["steps"][-1]["action"] == "send_email"
         page.get_by_role("button", name="Discard preview").click()
         expect(upload).to_have_value("")
         upload.set_input_files(Path("data/demos/order_cancel.json"))

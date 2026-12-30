@@ -9,6 +9,9 @@ import {
   Upload,
   Plus,
   FolderOpen,
+  History,
+  ListChecks,
+  ChevronDown,
   ListOrdered,
 } from "lucide-react";
 import { depth } from "../depth";
@@ -482,8 +485,35 @@ export default function ScenarioEditor({
           Save
         </button>
         <button className="btn" popoverTarget="more-tools">
-          More actions
+          More actions <ChevronDown size={14} aria-hidden="true" />
         </button>
+        {item.id && (
+          <div className="history-controls">
+            <button
+              type="button"
+              className="btn btn-sm"
+              aria-expanded={!!versions.length}
+              onClick={() => {
+                if (versions.length) {
+                  showVersions([]);
+                  inspect(undefined);
+                } else void perform(() => loadVersions());
+              }}
+            >
+              <History size={16} aria-hidden="true" /> Revision history
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              aria-expanded={!!runs}
+              onClick={() =>
+                runs ? showRuns(undefined) : perform(() => loadRuns())
+              }
+            >
+              <ListChecks size={16} aria-hidden="true" /> Run history
+            </button>
+          </div>
+        )}
         <span className="editor-state">
           {dirty ? "Editing" : item.id ? "Saved" : "Draft"}
           <span>
@@ -590,31 +620,8 @@ export default function ScenarioEditor({
           </button>
         </div>
       </fieldset>
-      {item.id && (
-        <fieldset disabled={busy} className="panel p-4 space-y-3">
-          <button
-            type="button"
-            className="btn btn-sm"
-            aria-expanded={!!versions.length}
-            onClick={() => {
-              if (versions.length) {
-                showVersions([]);
-                inspect(undefined);
-              } else void perform(() => loadVersions());
-            }}
-          >
-            Revision history
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm ml-2"
-            aria-expanded={!!runs}
-            onClick={() =>
-              runs ? showRuns(undefined) : perform(() => loadRuns())
-            }
-          >
-            Run history
-          </button>
+      {item.id && (runs || versions.length > 0) && (
+        <fieldset disabled={busy} className="panel history-panel p-4 space-y-3">
           {runs && (
             <section aria-label="Saved runs" className="space-y-3">
               {!runs.length ? (

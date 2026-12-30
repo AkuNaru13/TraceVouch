@@ -1,4 +1,4 @@
-import { FileJson, Upload } from "lucide-react";
+import { FileJson, Upload, CircleCheck, CircleAlert } from "lucide-react";
 import TraceWave from "../TraceWave";
 import { actionLabel } from "../scenarios";
 import { notify } from "../notify";
@@ -307,6 +307,7 @@ export default function TraceImporter({
             data-valid={report.valid}
           >
             <h2>
+              {report.valid ? <CircleCheck size={20} aria-hidden="true" /> : <CircleAlert size={20} aria-hidden="true" />}
               <output>
                 {saved
                   ? "Saved"
@@ -371,9 +372,23 @@ export default function TraceImporter({
                     </table>
                   </div>
                 ) : (
-                  <pre className="max-h-80 overflow-auto bg-slate-50 p-4">
-                    {JSON.stringify(trace, null, 2)}
-                  </pre>
+                  <>
+                    <ol className="preview-steps" aria-label="Recorded actions">
+                      {trace.steps.map((step, index) => (
+                        <li key={step.id}>
+                          <span aria-hidden="true">{index + 1}</span>
+                          <strong>{actionLabel(step.action)}</strong>
+                          <small>{step.agent_name}</small>
+                        </li>
+                      ))}
+                    </ol>
+                    <details className="preview-json">
+                      <summary>View validated JSON</summary>
+                      <pre className="max-h-80 overflow-auto bg-slate-50 p-4">
+                        {JSON.stringify(trace, null, 2)}
+                      </pre>
+                    </details>
+                  </>
                 )}
                 {report.valid && (
                   <button
