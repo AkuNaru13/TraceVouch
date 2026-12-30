@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.1 – 2026-12-30
+
+- Removed stale SDK hashes from the release notes. Use the SHA256SUMS file attached to the same GitHub release as the packages.
+- Added CI checks for matching versions, package names and checksum links. Maintainers can verify both SDK artifacts against the manifest before upload and after download.
+- No API, database or runtime behavior changes from v0.3.0.
+
 ## v0.3.0 – 2026-12-30
 
 ### Recording and analysis
