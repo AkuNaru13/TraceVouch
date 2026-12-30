@@ -94,6 +94,11 @@ def main():
         assert sdk.list_my_traces()["items"] == []
         expect(page.get_by_text("Dismiss guide")).to_be_visible()
         page.get_by_text("Dismiss guide").click()
+        assert page.evaluate("Object.keys(sessionStorage).every(k => !k.includes('@'))")
+        page.evaluate("sessionStorage.setItem('guide:old@example.com', 'dismissed')")
+        page.reload()
+        expect(page.get_by_text("Trace dashboard")).to_be_visible()
+        assert page.evaluate("sessionStorage.getItem('guide:old@example.com') === null")
         expect(page.get_by_text("Dismiss guide")).to_be_hidden()
         page.get_by_role("link", name="Scenarios").click()
         page.get_by_role("button", name="Save", exact=True).click()
@@ -600,6 +605,8 @@ def main():
         print("Scenario editor loaded multiple cursor pages")
         page.get_by_role("button", name="Log out").click()
         expect(page).to_have_url(base + "/login", timeout=30_000)
+        assert page.evaluate("""["jwt", "apiKey", "tracevouch.guide"].every(
+            k => sessionStorage.getItem(k) === null)""")
         sdk.logout()
         assert not errors, errors
         # Synthetic page with the live API policy. No third-party scripts.

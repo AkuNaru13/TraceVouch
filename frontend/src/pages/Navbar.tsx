@@ -16,7 +16,6 @@ export default function Navbar({ email }: { email?: string }) {
       </a>
       {email ? (
         <>
-          <span className="truncate max-w-[28vw] sm:max-w-52">{email}</span>
           <button
             className="hover:underline"
             onClick={() => dialog.current?.showModal()}
@@ -40,7 +39,6 @@ export default function Navbar({ email }: { email?: string }) {
                 const values = new FormData(form);
                 try {
                   await api("/auth/delete", "POST", Object.fromEntries(values));
-                  sessionStorage.removeItem("guide:" + email);
                   forget();
                   location.replace("/login");
                 } catch (e) {
@@ -50,7 +48,13 @@ export default function Navbar({ email }: { email?: string }) {
                 }
               }}
             >
-              <h2 id="erase-title">Delete your account</h2>
+              <h2 id="erase-title">Account</h2>
+              <p className="wrap-anywhere text-sm">
+                Signed in as <strong>{email}</strong>
+              </p>
+              <h3 className="border-t border-base-300 pt-4 font-semibold">
+                Delete your account
+              </h3>
               <p>
                 This permanently removes your local recordings, scenarios, runs
                 and budgets and signs you out everywhere. Backups and exported

@@ -11,7 +11,6 @@ import {
 import TraceWave from "./TraceWave";
 import "./workspace.css";
 import { flushSync } from "react-dom";
-import { notify } from "./notify";
 import logo from "./assets/logo/tracevouch.svg";
 import { useState, useEffect } from "react";
 import ThemeToggle from "./ThemeToggle";
@@ -104,6 +103,7 @@ export default function App({ email }: { email: string }) {
   const [error, setError] = useState("");
   const [guide, setGuide] = useState(false);
   const [demo, setDemo] = useState("email-sent");
+  const [demoResult, setDemoResult] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (path !== "/" && path !== "/diff" && !path.startsWith("/trace/")) return;
@@ -160,6 +160,7 @@ export default function App({ email }: { email: string }) {
     reload({ id: snapshot.id });
   }
   async function run() {
+    setDemoResult("");
     setBusy(true);
     try {
       const result = await api("/scenarios/" + demo + "/run", "POST");
@@ -170,8 +171,10 @@ export default function App({ email }: { email: string }) {
         cursors: [],
         selectedId: result.id,
       });
+      setGuide(false);
+      sessionStorage.setItem("tracevouch.guide", "dismissed");
       reload({ id: result.id });
-      notify("Scenario complete · " + result.verdict);
+      setDemoResult(result.verdict);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -285,7 +288,11 @@ export default function App({ email }: { email: string }) {
                     className="select w-full sm:w-auto"
                     aria-label="Demo scenario"
                     value={demo}
-                    onChange={(e) => setDemo(e.target.value)}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setDemoResult("");
+                      setDemo(e.target.value);
+                    }}
                   >
                     <option value="email-sent">
                       Email · Sent instead of drafted
@@ -305,7 +312,7 @@ export default function App({ email }: { email: string }) {
                     onClick={run}
                   >
                     <Play size={15} />
-                    Run demo
+                    {busy ? "Running…" : "Run demo"}
                   </button>
                   <button
                     aria-label="Refresh"
@@ -315,6 +322,16 @@ export default function App({ email }: { email: string }) {
                     <RefreshCw size={15} />
                     Refresh
                   </button>
+                  <output className="demo-result">
+                    {demoResult && (
+                      <>
+                        Last demo{" "}
+                        <strong className={"badge " + demoResult}>
+                          {demoResult}
+                        </strong>
+                      </>
+                    )}
+                  </output>
                 </div>
               </div>
               {connected && (
@@ -324,12 +341,12 @@ export default function App({ email }: { email: string }) {
                     open={
                       guide ||
                       (!rows.length &&
-                        !sessionStorage.getItem("guide:" + email))
+                        !sessionStorage.getItem("tracevouch.guide"))
                     }
                     onToggle={(e) => {
                       setGuide(e.currentTarget.open);
                       if (!e.currentTarget.open)
-                        sessionStorage.setItem("guide:" + email, "dismissed");
+                        sessionStorage.setItem("tracevouch.guide", "dismissed");
                     }}
                   >
                     <summary>
@@ -339,12 +356,11 @@ export default function App({ email }: { email: string }) {
                     </summary>
                     <ol className="list-decimal pl-5 space-y-2 mt-3">
                       <li>
-                        Click <b>Run demo</b> to see an email agent send a
-                        message it was asked to draft. Compare it with the saved
-                        draft run.
+                        Choose a sample and click <b>Run demo</b>. The recording
+                        shows what the agent did without calling any tools.
                       </li>
                       <li>
-                        Choose <b>View</b> to see why it failed. Open{" "}
+                        Choose <b>View</b> to inspect the verdict. Open{" "}
                         <b>Timeline</b> to follow the steps in order.
                       </li>
                       <li>
@@ -362,7 +378,10 @@ export default function App({ email }: { email: string }) {
                       <button
                         className="btn btn-sm"
                         onClick={() => {
-                          sessionStorage.setItem("guide:" + email, "dismissed");
+                          sessionStorage.setItem(
+                            "tracevouch.guide",
+                            "dismissed",
+                          );
                           setGuide(false);
                         }}
                       >

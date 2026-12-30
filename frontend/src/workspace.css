@@ -140,6 +140,17 @@
 .workspace .demo-tools .btn.btn-primary:not(:disabled):hover {
   background: #93f3df;
 }
+.demo-result:not(:empty) {
+  display:inline-flex;
+  gap:8px;
+  align-items:center;
+  padding:6px 10px;
+  background:#0a2133ee;
+  border-radius:9px;
+  font-size:.84rem;
+  color:#fff;
+}
+.demo-result:empty {display:none}
 .demo-tools :focus-visible {
   outline-color: #62e8cc;
 }
@@ -355,6 +366,12 @@
   }
   .workspace .demo-tools .select {
     width: 100%;
+  }
+  .demo-result:not(:empty) {
+    flex-basis: 100%;
+    justify-content: space-between;
+    padding: 0;
+    background: transparent;
   }
   .demo-tools .btn {
     flex: 1;
@@ -648,7 +665,31 @@
 .usage-panel label {display:grid;gap:6px;flex:1 1 144px;font-size:.87rem;font-weight:600}
 .usage-panel label:first-child {flex-grow:2}
 .usage-panel :is(input,select){width:100%;min-width:0}
-.usage-table {overflow-x:auto}
+.demo-usage {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding-inline: clamp(10px, 2vw, 18px);
+  background: var(--soft);
+  font-size: .86rem;
+}
+.demo-usage li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(7em, auto);
+  align-items: baseline;
+  gap: 12px;
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.demo-usage li span {text-align:right}
+.demo-usage li span:first-of-type, .demo-usage p {color:var(--secondary)}
+.demo-usage p {border-top:1px solid var(--line);padding-block:12px}
+.usage-table {overflow-x:auto;font-variant-numeric:tabular-nums}
+@media (max-width: 520px) {
+  .demo-usage li {grid-template-columns:1fr auto;gap:2px 8px}
+  .demo-usage li span:first-of-type {grid-area:2/1;text-align:left;font-size:.8rem}
+  .demo-usage li span:last-child {grid-area:1/2/3;align-self:center}
+}
 .usage-table table{width:100%;font-size:.87rem;text-align:right;white-space:nowrap}
 .usage-table :is(th,td){padding:10px;border-bottom:1px solid var(--line)}
 .usage-table th:first-child{text-align:left;max-width:16rem;white-space:normal}

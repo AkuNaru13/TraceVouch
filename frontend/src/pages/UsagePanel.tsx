@@ -85,6 +85,17 @@ export default function UsagePanel({ refresh }: { refresh: object }) {
   }, [refresh]);
   if (!data) return message ? <p role="alert">{message}</p> : null;
   const { total, agents, demo } = data;
+  const demoOnly =
+    demo && demo.total.calls > 0 && !total.calls && !data.skipped;
+  const summary = demoOnly ? demo.total : total;
+  const month = new Date(data.month + "-01T00:00:00Z").toLocaleDateString(
+    "en-US",
+    {
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    },
+  );
   const selected = agents.find((a) => a.name === scope) ?? total;
   const warnings = [{ ...total, name: "Workspace" }, ...agents].filter(
     (r) => r.status === "warning" || r.status === "reached",
@@ -115,40 +126,51 @@ export default function UsagePanel({ refresh }: { refresh: object }) {
           <ChartNoAxesColumn size={18} />
           Usage and budgets
           <span>
-            {data.month} UTC ·{" "}
-            {(total.input_tokens + total.output_tokens).toLocaleString()}{" "}
-            {total.partial || data.skipped ? "known tokens" : "tokens"} ·{" "}
-            {data.skipped ? "Partial data" : price(total)}
-            {demo && demo.total.calls > 0 && " · Demo available"}
+            {month} UTC · {demoOnly && "Demo · "}
+            {summary.calls > 0 && (
+              <>
+                {(
+                  summary.input_tokens + summary.output_tokens
+                ).toLocaleString()}{" "}
+                {summary.partial || data.skipped ? "known tokens" : "tokens"}{" "}
+                ·{" "}
+              </>
+            )}
+            {data.skipped ? "Partial data" : price(summary)}
+            {demoOnly && " simulated"}
           </span>
           <ChevronDown size={16} />
         </summary>
         <div className="space-y-4 mt-4">
           <p className="text-sm">
-            Estimates use rates reported with each model call. Totals cover
-            retained traces saved this month, regardless of dashboard filters.
+            Monthly estimates use the rates recorded with each call. Dashboard
+            filters don’t affect totals.
           </p>
           {demo && demo.total.calls > 0 && (
-            <details className="text-sm">
+            <details className="demo-usage">
               <summary>
-                Demo usage ·{" "}
-                {(
-                  demo.total.input_tokens + demo.total.output_tokens
-                ).toLocaleString()}{" "}
-                tokens · {price(demo.total)} simulated
+                <ChartNoAxesColumn size={16} aria-hidden="true" />
+                Demo usage
+                <span>
+                  {demo.total.calls} calls · {price(demo.total)} simulated
+                </span>
+                <ChevronDown size={16} aria-hidden="true" />
               </summary>
-              <p>
-                Excluded from spending totals and budget alerts. No charges.
-              </p>
               <ul>
                 {demo.agents.map((row) => (
                   <li key={row.name}>
-                    {row.name} ·{" "}
-                    {(row.input_tokens + row.output_tokens).toLocaleString()}{" "}
-                    tokens · {price(row)}
+                    <strong>{row.name.replace(/ \(demo\)$/, "")}</strong>
+                    <span>
+                      {(row.input_tokens + row.output_tokens).toLocaleString()}{" "}
+                      tokens
+                    </span>
+                    <span>{price(row)}</span>
                   </li>
                 ))}
               </ul>
+              <p>
+                Excluded from spending totals and budget alerts. No charges.
+              </p>
             </details>
           )}
           {total.partial > 0 && (
@@ -167,51 +189,61 @@ export default function UsagePanel({ refresh }: { refresh: object }) {
           {data.skipped > 0 && (
             <p>Skipped {data.skipped} recordings with invalid usage.</p>
           )}
-          <div className="flex gap-2">
-            {["Agents", "Models"].map((label, i) => (
-              <button
-                key={label}
-                className="btn btn-sm"
-                aria-pressed={models === Boolean(i)}
-                onClick={() => showModels(Boolean(i))}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="usage-table">
-            <table aria-label="Monthly spending">
-              <thead>
-                <tr>
-                  <th>{models ? "Model" : "Agent"}</th>
-                  <th>Calls</th>
-                  <th>Input tokens</th>
-                  <th>Output tokens</th>
-                  <th>Estimated USD</th>
-                  <th>Budget</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  ...(models ? data.models : agents),
-                  { ...total, name: "Workspace total" },
-                ].map((row, i) => (
-                  <tr key={i}>
-                    <th scope="row">{row.name}</th>
-                    <td>{row.calls}</td>
-                    <td>{tokens(row.input_tokens, row.missing_input)}</td>
-                    <td>{tokens(row.output_tokens, row.missing_output)}</td>
-                    <td>
-                      {data.skipped && !row.calls ? "Partial data" : price(row)}
-                    </td>
-                    <td>
-                      {models && i < data.models.length ? "—" : status(row)}
-                    </td>
+          {!demoOnly && (
+            <div className="flex gap-2">
+              {["Agents", "Models"].map((label, i) => (
+                <button
+                  key={label}
+                  className="btn btn-sm"
+                  aria-pressed={models === Boolean(i)}
+                  onClick={() => showModels(Boolean(i))}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {demoOnly && !agents.length && !total.budget ? (
+            <p className="text-sm">
+              No recorded spending yet. Set a monthly alert below.
+            </p>
+          ) : (
+            <div className="usage-table">
+              <table aria-label="Monthly spending">
+                <thead>
+                  <tr>
+                    <th>{models ? "Model" : "Agent"}</th>
+                    <th>Calls</th>
+                    <th>Input tokens</th>
+                    <th>Output tokens</th>
+                    <th>Estimated USD</th>
+                    <th>Budget</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {[
+                    ...(models ? data.models : agents),
+                    { ...total, name: "Workspace total" },
+                  ].map((row, i) => (
+                    <tr key={i}>
+                      <th scope="row">{row.name}</th>
+                      <td>{row.calls}</td>
+                      <td>{tokens(row.input_tokens, row.missing_input)}</td>
+                      <td>{tokens(row.output_tokens, row.missing_output)}</td>
+                      <td>
+                        {data.skipped && !row.calls
+                          ? "Partial data"
+                          : price(row)}
+                      </td>
+                      <td>
+                        {models && i < data.models.length ? "—" : status(row)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {!total.calls && !demo?.total.calls && !data.skipped && (
             <p>
               No model usage recorded. Call <code>client.record_usage()</code>{" "}

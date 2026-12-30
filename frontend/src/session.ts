@@ -1,5 +1,11 @@
 export const key = () => sessionStorage.getItem("apiKey") || "";
+// Earlier builds used email addresses in guide preference keys.
+for (const name of Object.keys(sessionStorage)) {
+  if (name.startsWith("guide:") && name.includes("@"))
+    sessionStorage.removeItem(name);
+}
 export function forget() {
+  sessionStorage.removeItem("tracevouch.guide");
   sessionStorage.removeItem("jwt");
   sessionStorage.removeItem("apiKey");
 }
