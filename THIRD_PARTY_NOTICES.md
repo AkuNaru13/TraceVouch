@@ -118,7 +118,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ~~~~
 
-## @isaacs/nonrecursive-glob-match 1.1.9 — BlueOak-1.0.0
+## @isaacs/nonrecursive-glob-match 1.1.14 — BlueOak-1.0.0
 
 [BlueOak-1.0.0](LICENSES/BlueOak-1.0.0.txt)
 
@@ -1345,7 +1345,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-## minimatch 11.0.20 — BlueOak-1.0.0
+## minimatch 11.0.31 — BlueOak-1.0.0
 
 [BlueOak-1.0.0](LICENSES/BlueOak-1.0.0.txt)
 
