@@ -344,10 +344,11 @@ function ContactForm() {
   );
 }
 function Walkthrough() {
+  const [failed, setFailed] = useState(false);
   const player = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const video = player.current;
-    if (!video) return;
+    if (!video || failed) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const pause = () => { if (motion.matches) video.pause(); };
     motion.addEventListener("change", pause);
@@ -355,42 +356,51 @@ function Walkthrough() {
       // Browser autoplay restrictions leave the native play button available.
     });
     return () => motion.removeEventListener("change", pause);
-  }, []);
+  }, [failed]);
 
   return (
     <figure className="walkthrough">
-      <video
-        ref={player}
-        controls
-        muted
-        playsInline
-        preload="metadata"
-        width="1280"
-        height="720"
-        poster={base + "walkthrough.jpg"}
-        src={base + "walkthrough.mp4"}
-        aria-label="TraceVouch AI agent testing walkthrough"
-        aria-describedby="walkthrough-summary"
-      >
-        <track kind="captions" src={base + "walkthrough.vtt"} srcLang="en" label="English" />
-      </video>
-      <figcaption>
-        <button
-          type="button"
-          onClick={() => {
-            const video = player.current;
-            if (!video) return;
-            video.currentTime = 0;
-            video.muted = false;
-            void video.play();
-          }}
-        >
-          <Volume2 size={18} aria-hidden="true" />
-          Play from start with sound
-        </button>
-        <span>0:30</span>
-      </figcaption>
-      <p id="walkthrough-summary" className="sr-only">
+      {failed ? (
+        <figcaption><output>Video unavailable. Here is what it shows.</output></figcaption>
+      ) : (
+        <>
+          <video
+            ref={player}
+            onError={() => setFailed(true)}
+            controls
+            muted
+            playsInline
+            preload="metadata"
+            width="1280"
+            height="720"
+            poster={base + "walkthrough.jpg"}
+            src={base + "walkthrough.mp4"}
+            aria-label="TraceVouch AI agent testing walkthrough"
+            aria-describedby="walkthrough-summary"
+          >
+            <track kind="captions" src={base + "walkthrough.vtt"} srcLang="en" label="English" />
+          </video>
+          <figcaption>
+            <button
+              type="button"
+              onClick={() => {
+                const video = player.current;
+                if (!video) return;
+                video.currentTime = 0;
+                video.muted = false;
+                void video.play().catch((error) => {
+                  if (error.name !== "AbortError") setFailed(true);
+                });
+              }}
+            >
+              <Volume2 size={18} aria-hidden="true" />
+              Play from start with sound
+            </button>
+            <span>0:30</span>
+          </figcaption>
+        </>
+      )}
+      <p id="walkthrough-summary" className={failed ? undefined : "sr-only"}>
         An email agent sends a reply it was asked to draft. Developers and QA
         teams use TraceVouch to check the recorded tool call against a rule,
         then check a fresh recording for a completed draft and any send action.

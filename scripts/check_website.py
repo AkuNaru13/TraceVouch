@@ -39,6 +39,7 @@ with sync_playwright() as pw:
     static.close()
     for motion, width in [("reduce", 390), ("no-preference", 1280)]:
         demo = b.new_page(reduced_motion=motion, viewport={"width": width, "height": 844})
+        demo.on("pageerror", lambda e: errs.append(str(e)))
         demo.goto(url)
         video = demo.locator("video")
         expect(video).to_be_visible()
@@ -67,6 +68,22 @@ with sync_playwright() as pw:
                 (!i || cues[i-1].endTime <= cue.startTime));
         }""")
         demo.close()
+    offline = b.new_page()
+    offline.on("pageerror", lambda e: errs.append(str(e)))
+    offline.route("**/walkthrough.mp4", lambda route: route.abort())
+    offline.goto(url)
+    expect(offline.locator("#walkthrough-summary")).to_be_in_viewport(ratio=0.1)
+    expect(offline.get_by_role("button", name="Play from start with sound")).to_have_count(0)
+    offline.close()
+    blocked = b.new_page(reduced_motion="reduce")
+    blocked.on("pageerror", lambda e: errs.append(str(e)))
+    blocked.goto(url)
+    blocked.locator("video").evaluate("""v => {
+        v.play = () => Promise.reject(new DOMException("Denied", "NotAllowedError"));
+    }""")
+    blocked.get_by_role("button", name="Play from start with sound").click()
+    expect(blocked.get_by_text("Video unavailable.", exact=False)).to_be_visible()
+    blocked.close()
     for route in ["about.html", "contact.html"]:
         p.goto(url + route)
         expect(p.locator("nav a[aria-current=page]")).to_have_text(
