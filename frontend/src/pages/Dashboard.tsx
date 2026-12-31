@@ -228,7 +228,7 @@ export default function Dashboard({
                 <input
                   type="search"
                   className="input w-full sm:w-auto"
-                  placeholder="Search by name or ID"
+                  placeholder="Name or ID"
                   aria-label="Search traces"
                   value={q}
                   onChange={(e) => {

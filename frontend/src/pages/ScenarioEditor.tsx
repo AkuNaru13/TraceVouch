@@ -928,8 +928,8 @@ export default function ScenarioEditor({
               Steps · {item.steps.length}
             </h2>
             <p className="text-sm text-slate-600">
-              Enter the recorded result under Observation. Click Run to compare
-              it with the expected verdict without calling any tools.
+              Enter what happened in Observation. Select Run to check the
+              result without calling the tools again.
             </p>
             {item.steps.map((s, i) => {
               function change(key: string, v: string) {

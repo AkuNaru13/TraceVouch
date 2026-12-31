@@ -268,6 +268,8 @@ def main():
         page.get_by_role("button", name="Save validated trace").click()
         expect(page.locator("output")).to_have_text("Saved")
         expect(page.get_by_text("Trace imported", exact=True)).to_be_visible()
+        expect(page.get_by_role("button", name="Import another trace")).to_be_enabled()
+        expect(page.get_by_role("button", name="Save validated trace")).to_have_count(0)
         page.get_by_role("button", name="Create Scenario from Trace").click()
         expect(page.get_by_role("textbox", name="Action")).to_have_count(3)
         page.get_by_text("Save scenario").click()

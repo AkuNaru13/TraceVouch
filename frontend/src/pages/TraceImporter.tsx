@@ -218,25 +218,27 @@ export default function TraceImporter({
                 ? saved
                   ? "You can find this run on the dashboard."
                   : dry
-                    ? "Preview ready. Save it or discard it below."
+                    ? "Review the steps before saving."
                     : "Save the validated trace to your dashboard."
                 : "Remove secrets from free text. Only recognized fields are masked."}
             </p>
-            <div className="flex flex-wrap gap-3">
-              <button
-                aria-label={submitLabel}
-                className="btn btn-primary"
-                disabled={!canSubmit}
-                onClick={validate}
-              >
-                {submitLabel}
-              </button>
+            <div className="import-actions flex flex-wrap gap-3">
+              {!saved && (
+                <button
+                  aria-label={submitLabel}
+                  className="btn btn-primary"
+                  disabled={!canSubmit}
+                  onClick={validate}
+                >
+                  {submitLabel}
+                </button>
+              )}
               {file && (
                 <button
                   aria-label={
                     saved ? "Import another trace" : "Discard preview"
                   }
-                  className="btn"
+                  className={saved ? "btn btn-primary" : "btn"}
                   onClick={() => {
                     reset();
                     toggle(true);
@@ -324,9 +326,10 @@ export default function TraceImporter({
             )}
             {trace && (
               <>
-                <p className="break-all">
-                  <code>{trace.id}</code> · {trace.steps.length} steps · Masked
-                  fields: {masked(trace)}
+                <p className="import-meta">
+                  <code>{trace.id}</code>
+                  <span>{trace.steps.length} {trace.steps.length === 1 ? "step" : "steps"}</span>
+                  <span>Masked fields: {masked(trace)}</span>
                 </p>
                 {!csv && (
                   <p className="break-words">

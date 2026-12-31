@@ -429,6 +429,10 @@
   }
 }
 @media (max-width: 365px) {
+  .work-header { column-gap: 4px; padding-inline: 12px; }
+  .work-header [aria-label="Home"] { gap: 5px; }
+  .work-header [aria-label="Home"] img { width: 28px; height: 28px; }
+  .work-header [aria-label="Home"] b { font-size: 15px; }
   .work-header [aria-label="Workspace"] {
     gap: 1px;
   }
@@ -745,7 +749,12 @@
   .usage-panel summary {display:grid;grid-template-columns:auto 1fr auto;gap:3px 10px;padding-block:10px}
   .usage-panel summary span {grid-area:2/2/3/4;margin:0;font-size:.78rem}
   .usage-panel summary svg:last-child {grid-area:1/3}
-  .editor-state {display:none}
+  .editor-state {
+    flex-basis: 100%;
+    justify-content: center;
+    font-size: .8rem;
+    padding-block: 3px;
+  }
   .workspace.page-enter > :not(:last-child) {margin-bottom:16px}
 }
 @media (prefers-reduced-motion:no-preference) {
@@ -832,3 +841,15 @@
 @keyframes step-arrival {
   from { opacity: .35; transform: translateX(-8px); }
 }
+
+@media (max-width: 680px) {
+  .workspace .trace-search { flex: 1 1 9rem; min-width: 0; }
+  .workspace .trace-search input { min-width: 0; padding-right: 6px; }
+  .trace-filters > output { order: 1; width: 100%; }
+  .trace-filters > .btn { padding-inline: 10px; }
+  .workspace .import-actions { gap: 8px; }
+  .workspace .import-actions .btn { flex: 1 1 auto; }
+}
+.import-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--secondary); font-size: .875rem; }
+.import-meta code { overflow-wrap: anywhere; }
+.import-meta span { white-space: nowrap; }

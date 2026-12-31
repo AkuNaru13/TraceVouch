@@ -154,6 +154,11 @@ def main():
                     page.get_by_role("button", name="Validate").click()
                     expect(page.locator("table")).to_be_visible()
                 page.evaluate("document.fonts.ready")
+                if path == "/":
+                    page.set_viewport_size({"width": 320, "height": 800})
+                    brand = page.locator(".work-header b").first.bounding_box()
+                    toggle = page.get_by_role("button", name="Toggle dark mode").bounding_box()
+                    assert brand["x"] + brand["width"] < toggle["x"], "Header overlap"
                 for width in (360, 768, 1280):
                     page.set_viewport_size({"width": width, "height": 850})
                     if path == viewer:
