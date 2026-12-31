@@ -83,7 +83,6 @@ def package():
                 "data/demos/order_cancel.json",
                 "scripts",
                 "docs",
-                "static",
                 ":(top,glob)*.md",
                 "LICENSE",
                 "LICENSES",
@@ -120,6 +119,7 @@ def package():
                     raise SystemExit(f"Unexpected archive entry: {member.name}")
             for name in (
                 "requirements-frameworks.txt",
+                "docs/USER_GUIDE.md",
                 "DEPLOY.md",
                 "CHECKLIST.md",
                 "LICENSE",

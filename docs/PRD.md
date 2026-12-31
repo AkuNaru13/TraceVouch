@@ -9,4 +9,4 @@ Primary user is a Python tool-agent maintainer gating a prompt change. Secondary
 |Investigate|Search history, inspect timeline and rule evidence, compare pinned baseline, turn a finding into a reviewed test. Redaction survives export.|
 |Gate|Run locally and in CI. Produce stable JSON, safe CSV, readable summary and distinct outcomes. Show observed counts and distributions only.|
 
-First slice is the three recordings in the [demo](../MASTER_PLAN.md) plus CLI. Full MVP adds SDK, history, viewer, editor and reports. Defer live HTTP dispatch, hosted monitoring, model proxy, AI judges, enterprise identity, billing, multi-tenancy, autonomous changes, distributed tracing infrastructure, complex simulations and broad adapters. No production traffic needed.
+First slice is the three recordings in the [demo](MASTER_PLAN.md) plus CLI. Full MVP adds SDK, history, viewer, editor and reports. Defer live HTTP dispatch, hosted monitoring, model proxy, AI judges, enterprise identity, billing, multi-tenancy, autonomous changes, distributed tracing infrastructure, complex simulations and broad adapters. No production traffic needed.

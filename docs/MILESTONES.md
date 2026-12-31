@@ -1,9 +1,9 @@
 # Review and delivery gates
 |Stage|Exit evidence|
 |---|---|
-|M0 inspection|[Environment record](docs/progress/0001-inspection.md) complete. No repository history.|
+|M0 inspection|[Environment record](../docs/progress/0001-inspection.md) complete. No repository history.|
 |M1 research|Desk comparison drafted. Practical comparison and user validation pending.|
-|M2 product|[PRD](docs/PRD.md) and demonstration awaiting owner review.|
+|M2 product|[PRD](../docs/PRD.md) and demonstration awaiting owner review.|
 |M3 design|Schema, threat model and contracts proposed. Verify dependency versions before adoption.|
 |M4 UX|Workflow specified. Render and interaction review pending implementation.|
 |M5 foundation|After approval initialize Git if still absent, ignore secrets and state, lock reviewed tools and prove clean checks.|

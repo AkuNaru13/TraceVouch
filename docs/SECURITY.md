@@ -1,4 +1,4 @@
-> Historical review. See [current controls](../SECURITY.md) and [remediation](../AUDIT.md).
+> Historical review. See [current controls](../SECURITY.md) and [remediation](AUDIT.md).
 
 # Local security review · v0.1.1
 

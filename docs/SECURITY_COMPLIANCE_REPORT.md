@@ -4,7 +4,7 @@
 
 Bandit reported zero findings. Semgrep ran five repository rules on 54 tracked source files with telemetry off and reported zero findings. Python requirements and frontend npm audits reported no known vulnerabilities. The license guard passed 228 npm and 92 Python records. Authenticated smoke checks verified API headers and SQLite backup integrity.
 
-These checks apply to a local installation with a private API key. Database files and backups are unencrypted. Keep them private and bind the app to loopback. This review does not certify compliance or replace an independent security assessment. See the [current release gates](CHECKLIST.md) for CI and deployment checks.
+These checks apply to a local installation with a private API key. Database files and backups are unencrypted. Keep them private and bind the app to loopback. This review does not certify compliance or replace an independent security assessment. See the [current release gates](../CHECKLIST.md) for CI and deployment checks.
 
 ## Historical review before v0.3.0
 
@@ -24,7 +24,7 @@ These checks apply to a local installation with a private API key. Database file
 | Static analysis | Bandit returned 1 for one LOW B105 in src/api/auth.py at line 86, the token type label bearer. No high or medium findings. Semgrep auto refused to run with telemetry off. The owner chose local rules. Five repository rules found no matches across 40 files. A limited working-tree pattern scan found no matching private keys or common credential formats. It excluded ignored files and historical revisions. The API and SDK intentionally contain public development defaults. |
 | Dependencies | Fresh pip-audit of the 92 pinned requirement records with --no-deps --disable-pip reported zero known vulnerabilities and no skipped records. npm audit reported zero across 227 dependencies. The Python input is pinned without hashes. Neither result covers every possible dependency or future advisory. |
 
-See [SECURITY.md](SECURITY.md) for the STRIDE assessment, data flow, controls and response procedure.
+See [SECURITY.md](../SECURITY.md) for the STRIDE assessment, data flow, controls and response procedure.
 
 ## Privacy and deployment limits
 
@@ -49,13 +49,13 @@ The installed Playwright version expected a different Chromium revision. Set TRA
 
 ## Licensing and provenance
 
-The root [MIT license](LICENSE) names AkuNaru13. It covers project material subject to ownership. See the [MIT terms](https://opensource.org/license/mit) and [disclaimer](DISCLAIMER.md).
+The root [MIT license](../LICENSE) names AkuNaru13. It covers project material subject to ownership. See the [MIT terms](https://opensource.org/license/mit) and [disclaimer](../DISCLAIMER.md).
 
-**The dependency set exceeds the MIT, Apache and BSD allowlist.** Installed Python metadata and the frontend lockfile include React Router and Chart.js under MIT, Lucide React under ISC with MIT notices for inherited icons, certifi and Lightning CSS under MPL-2.0, caniuse-lite under CC-BY-4.0 and additional Blue Oak, PSF and other terms. Build-only packages and platform variants in a lockfile may not ship. Inter includes its [OFL notice](frontend/public/fonts/OFL.txt).
+**The dependency set exceeds the MIT, Apache and BSD allowlist.** Installed Python metadata and the frontend lockfile include React Router and Chart.js under MIT, Lucide React under ISC with MIT notices for inherited icons, certifi and Lightning CSS under MPL-2.0, caniuse-lite under CC-BY-4.0 and additional Blue Oak, PSF and other terms. Build-only packages and platform variants in a lockfile may not ship. Inter includes its [OFL notice](../frontend/public/fonts/OFL.txt).
 
-**License exceptions documented.** [Third-party notices](THIRD_PARTY_NOTICES.md) includes license texts, attribution and source references. Check each final SDK, application, website and container for applicable notices and source availability before redistribution.
+**License exceptions documented.** [Third-party notices](../THIRD_PARTY_NOTICES.md) includes license texts, attribution and source references. Check each final SDK, application, website and container for applicable notices and source availability before redistribution.
 
-**Asset provenance inventory resolved.** [Asset register](ASSET_PROVENANCE.md) records first additions for all 13 assets. Nine retained files matched the reviewed SHA-256 values. Four unused starter assets were removed. Commit history is evidence of inclusion, not independent clearance of ownership.
+**Asset provenance inventory resolved.** [Asset register](../ASSET_PROVENANCE.md) records first additions for all 13 assets. Nine retained files matched the reviewed SHA-256 values. Four unused starter assets were removed. Commit history is evidence of inclusion, not independent clearance of ownership.
 
 ## Local header verification
 
@@ -104,7 +104,7 @@ content-security-policy: default-src 'self'; script-src 'self'; style-src 'self'
 
 ## Copyright and packaging verification
 
-The root and SDK MIT files match and name AkuNaru13 (2026). Built SDK 0.1.1 locally with python -m build --no-isolation. Verified the license text and MIT metadata in the source archive and the wheel built from it. The production frontend included both Inter fonts and the matching OFL notice. All 47 [notice sections](THIRD_PARTY_NOTICES.md) link to the 14 reference texts.
+The root and SDK MIT files match and name AkuNaru13 (2026). Built SDK 0.1.1 locally with python -m build --no-isolation. Verified the license text and MIT metadata in the source archive and the wheel built from it. The production frontend included both Inter fonts and the matching OFL notice. All 47 [notice sections](../THIRD_PARTY_NOTICES.md) link to the 14 reference texts.
 
 The local license guard passed 227 frontend lock entries and 92 installed Python requirements. A synthetic unapproved dependency triggered the review message. Run python scripts/check_licenses.py after installing the pinned requirements. The guard checks declared licenses, not authorship or the final contents of a distribution.
 

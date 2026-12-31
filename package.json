@@ -1,6 +1,5 @@
 {
   "name": "tracevouch",
   "private": true,
-  "version": "0.3.0",
   "scripts": { "build": "npm --prefix frontend run build:site" }
 }

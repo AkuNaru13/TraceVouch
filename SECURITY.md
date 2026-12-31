@@ -45,7 +45,7 @@ graph LR
 
 Authenticated writes use explicit headers. Browsers do not attach the bearer token as a cookie, reducing conventional CSRF exposure. API origin and content-type checks add protection. XSS could still read tab storage. Render imported actions as text.
 
-FastAPI sets CSP, framing, MIME and referrer headers. FastAPI and Vite dev and preview allow same-origin scripts and inline styles. Tailwind compiles locally. The OpenAPI schema requires the API key and Swagger UI is disabled. Independent static hosts must set the frontend response headers documented in SECURITY_COMPLIANCE_REPORT.md.
+FastAPI sets CSP, framing, MIME and referrer headers. FastAPI and Vite dev and preview allow same-origin scripts and inline styles. Tailwind compiles locally. The OpenAPI schema requires the API key and Swagger UI is disabled. Independent static hosts must set the frontend response headers documented in the [compliance report](docs/SECURITY_COMPLIANCE_REPORT.md).
 
 The API sends `report-uri /csp-report`. The unauthenticated receiver accepts JSON and application/csp-report up to 16 KiB. It keeps a timestamp and allowlisted directive and blocking categories. It discards URLs, script samples and policy contents. Treat these as untrusted hints. The single-process logger rotates `logs/csp.log` at 256 KiB with three backups. Container logs here are ephemeral.
 
@@ -57,7 +57,7 @@ Run `make test`, then `bash scripts/local_smoke_test.sh --themes` with the app s
 
 ## Pen-test summary and regression evidence
 
-These are scoped local defensive checks with synthetic data. They do not constitute an independent penetration test. See the [security and compliance report](SECURITY_COMPLIANCE_REPORT.md) for the latest run. The following observations include historical manual checks.
+These are scoped local defensive checks with synthetic data. They do not constitute an independent penetration test. See the [security and compliance report](docs/SECURITY_COMPLIANCE_REPORT.md) for the latest run. The following observations include historical manual checks.
 
 - SQL-like text including a UNION fragment round-tripped without SQLite errors or changes to a second trace.
 - Chrome displayed a synthetic script tag as literal action text. No dialog or script element appeared.

@@ -7,7 +7,7 @@
 - [x] Local smoke with Edge and themes exited 0. The main suite passed 283 tests with two optional modules skipped. All 14 framework tests passed separately.
 - [x] Authenticated browser checks, demo budget separation, SQLite backups, 30 workspace checks and 30 website checks passed. Both production builds and lint passed.
 - [x] The [upgrade rehearsal](DEPLOY.md#upgrade-from-v021) preserved the account, saved scenario and all three verdicts. A new trace persisted after restart. The previous version reopened the backup.
-- [x] [Security checks](SECURITY_COMPLIANCE_REPORT.md) passed for the local candidate.
+- [x] [Security checks](docs/SECURITY_COMPLIANCE_REPORT.md) passed for the local candidate.
 
 Before uploading, run `python scripts/check_release.py path/to/assets` against the final wheel, SDK source distribution and SHA256SUMS. Stop on any mismatch. Repeat against a fresh download after publication. CI checks versions, release notes and the manifest verifier without needing a published release. Keep build hashes out of the notes.
 
@@ -139,7 +139,7 @@ Docker Compose remains unverified and this work is local only. No tag or publica
 
 ### Next steps
 
-Follow the [daily trial](DAILY_DRIVER.md). Reproduce and fix any failure before repeating QA.
+Follow the [daily trial](docs/DAILY_DRIVER.md). Reproduce and fix any failure before repeating QA.
 Verify Compose on a Docker-equipped machine. Run remote CI only after the owner authorizes a push.
 Reassess release readiness when all checks have passed.
 
@@ -170,7 +170,7 @@ Native trial checks only. Multi-day usage and Docker remain unverified.
 
 ## Security, accessibility and licensing review — 23 December 2026
 
-See [review scope and evidence](SECURITY_COMPLIANCE_REPORT.md). These results apply to the current working tree, separately from historical milestones.
+See [review scope and evidence](docs/SECURITY_COMPLIANCE_REPORT.md). These results apply to the current working tree, separately from historical milestones.
 
 - [x] ✅ 71 standalone tests, lint and 72 smoke-suite tests passed. SQLite backups verified.
 - [x] ✅ Dependency audits reported zero known vulnerabilities. Bandit found one low protocol-label warning. Semgrep found zero matches with the five approved local rules and telemetry disabled.

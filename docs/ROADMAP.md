@@ -1,5 +1,5 @@
 # Sequencing
-Follow [M0–M12](../MILESTONES.md). Move minimal CLI evaluation into M6 to test value before UI investment. M7 is the first pilot candidate. Benchmark a plain pytest solution and the closest open-source alternatives before committing to a full viewer.
+Follow [M0–M12](MILESTONES.md). Move minimal CLI evaluation into M6 to test value before UI investment. M7 is the first pilot candidate. Benchmark a plain pytest solution and the closest open-source alternatives before committing to a full viewer.
 
 At M9 verify that another maintainer can reproduce a finding from a sanitized file alone. If redaction removes too much evidence, prioritize capture profiles and explicit unknown reasons before expanding analytics. After M12 consider one framework adapter based on pilot demand, then static HTML if rendering risks are resolved.
 
@@ -12,14 +12,14 @@ test, packaged wheel to workspace usage, lint, production UI build and
 the themed browser and Edge smoke checks. No live provider was tested.
 Uploads are synchronous and unfinished workflows are lost on shutdown.
 
-Step 7 follows the static HTML item above. The [offline trace report](../README.md#offline-trace-reports)
+Step 7 follows the static HTML item above. The [offline trace report](USER_GUIDE.md#offline-trace-reports)
 uses browser text nodes and a restrictive content policy. Exported names,
 action strings and paths still require human review. Verified with 110 tests
 including optional integrations, lint, production build and the themed Edge
 smoke suite. Browser checks covered an offline download at 360 px, inert
 markup, no HTTP requests and omission of private fixture values.
 
-Step 8 implements [explicit unknown reasons](../README.md#why-an-assertion-is-unknown)
+Step 8 implements [explicit unknown reasons](USER_GUIDE.md#why-an-assertion-is-unknown)
 for deterministic assertions. Comparisons involving masked nested values now
 avoid false approvals. Older saved results keep their original evidence until
 rerun. Verified with 124 tests, production build, lint, license guard, browser
@@ -33,28 +33,28 @@ adapters and manual imports retain their existing policies. Verified with
 packaging, wheel import, license guard and browser smoke checks covering
 API persistence, assertion reasons, the timeline and authenticated Edge.
 
-Step 10 implements [agent version tracking](../README.md#agent-versions)
+Step 10 implements [agent version tracking](USER_GUIDE.md#agent-versions)
 from the SDK and UI specifications. A producer-supplied version labels a
 whole recording. Dashboard filtering narrows verdict counts, while comparisons
 still evaluate steps. Manual imports keep their metadata. Verified 149 tests
 with framework extras, lint, frontend build, SDK wheel import, license guard
 and a full browser smoke run including version filtering and HTML export.
 
-Step 11 implements [scenario revisions](../README.md#scenario-revisions)
+Step 11 implements [scenario revisions](USER_GUIDE.md#scenario-revisions)
 from the architecture and editor specifications. The current version stays
 in the scenarios table. SQLite archives the prior snapshot atomically on
 change. Earlier edits made before this upgrade cannot be reconstructed.
 Verified with 153 tests, lint, production build, SDK packaging, license guard
 and themed browser smoke including historical evaluation and restoration.
 
-Step 12 implements [scenario run history](../README.md#scenario-run-history)
+Step 12 implements [scenario run history](USER_GUIDE.md#scenario-run-history)
 from the architecture specification. Reports retain revision identity and
 per-step results in the local workspace. Earlier runs cannot be reconstructed.
 Verified with 157 tests, lint, production build, SDK packaging and wheel
 import, license guard and themed browser smoke including historical mismatch
 inspection, authenticated Edge and SQLite backups.
 
-Step 13 implements [scenario baselines](../README.md#scenario-baselines)
+Step 13 implements [scenario baselines](USER_GUIDE.md#scenario-baselines)
 from the architecture specification. Users explicitly select passing runs
 that match all expectations. Comparisons cover step IDs, order and verdicts,
 with a warning across revisions. Verified with 161 tests, lint, production
@@ -69,7 +69,7 @@ results explicitly. Verified 180 tests including framework integrations,
 lint, production build, SDK wheel behavior, license checks, OpenTelemetry
 parent arrival, offline reports, Edge, themes and SQLite backups.
 
-Step 15 unifies [trace comparisons](../README.md#trace-regression-comparisons)
+Step 15 unifies [trace comparisons](USER_GUIDE.md#trace-regression-comparisons)
 across the CLI and browser through one Python evaluator. Both inputs are
 masked before comparing steps and final responses. Unknown results exit 2.
 Scenario verdict histories remain separate. Timing inside observations still
@@ -85,7 +85,7 @@ Five concurrency regression cases passed in the 193-test suite. Lint,
 production build, SDK packaging, license checks, themed browser smoke,
 authenticated Edge and SQLite backup checks passed locally.
 
-Step 17 protects [reviewed scenario revisions](../README.md#scenario-revisions)
+Step 17 protects [reviewed scenario revisions](USER_GUIDE.md#scenario-revisions)
 on save, delete, single runs and batches. Stale requests return HTTP 409
 and roll back the batch. Batch results distinguish observed verdicts from
 expectation matches. Legacy clients must opt into revision checks.
@@ -97,12 +97,12 @@ Step 18 separates mirrored recorder durations from behavioral comparisons.
 Explicit latency checks still use the recorded measurements. Two OTLP
 traces align by ancestor path, agent, kind, operation and occurrence.
 Ambiguous trees return unknown. The comparison page retains original IDs.
-See [comparison rules](../README.md#trace-regression-comparisons).
+See [comparison rules](USER_GUIDE.md#trace-regression-comparisons).
 Verified 211 tests including 13 new cases, lint, production build and
 license guard. The themed Edge smoke suite passed on the initial matching
 implementation. The final suite also covers simultaneous distinct tools.
 
-Step 19 shares [sensitive field masking](../README.md#sensitive-data-and-exports)
+Step 19 shares [sensitive field masking](USER_GUIDE.md#sensitive-data-and-exports)
 between capture profiles, SDK submissions, import, persistence and exports.
 Legacy records are filtered on read. Existing files are unchanged. Free
 text still requires review. Verified 232 tests including 21 new cases,
@@ -110,7 +110,7 @@ lint, license checks, wheel import and masking, sdist contents, themed
 browser smoke with a downloaded scenario export, Edge and SQLite backups.
 
 Step 20 preserves partial measurements in OTLP, OpenAI Agents and
-LangChain callbacks, including LangGraph. [Usage summaries](../README.md#token-usage-and-cost-estimates)
+LangChain callbacks, including LangGraph. [Usage summaries](USER_GUIDE.md#token-usage-and-cost-estimates)
 show known costs and missing counts separately. Unknown costs prevent a
 below-threshold status while known warnings and reached limits remain
 visible. Older flags cannot recover discarded counts. Verified 245 tests
