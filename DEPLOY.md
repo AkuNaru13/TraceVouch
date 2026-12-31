@@ -50,7 +50,7 @@ Open [TraceVouch](http://localhost:5173), sign up and open the dashboard. Use th
 
 1. Record the account email, number of traces and saved scenarios, and an example verdict. Stop both services and any writers. Keep the old source and configuration for rollback. Never run `make reset` or `docker compose down -v` during an upgrade.
 2. Back up the stopped installation and choose the matching storage procedure below. Keep backups private and separate from the checkout. Work on a copy.
-3. Install the new dependencies in a fresh environment using [Quick start](#quick-start). Set a new random `API_TOKEN` in the new root `.env`. The old default key no longer works. Give the same key to SDK clients and use SDK 0.3.1.
+3. Install the new dependencies in a fresh environment using [Quick start](#quick-start). Set a new random `API_TOKEN` in the new root `.env`. The old default key no longer works. Give the same key to SDK clients and use SDK 0.3.2.
 4. Start the new version, log in with your existing email and password, and check the counts and verdict before adding data. An empty dashboard or failed login can mean the wrong database was opened. Stop and check the path or volume before registering another account.
 5. Run one demo, restart both services and confirm the new trace and original records remain.
 
@@ -81,7 +81,7 @@ Use `docker compose -p tv030 -f docker-compose.yml -f compose.override.yaml up -
 
 ### Rollback and rehearsal
 
-Stop v0.3.1 and preserve its files separately. Restart the old native app with the untouched original databases and original key, or run `docker compose start` in the old Compose project. If restoring from backup, restore all databases together to an empty location. Never downgrade a migrated database in place. New records created after the backup remain in the candidate copy.
+Stop v0.3.2 and preserve its files separately. Restart the old native app with the untouched original databases and original key, or run `docker compose start` in the old Compose project. If restoring from backup, restore all databases together to an empty location. Never downgrade a migrated database in place. New records created after the backup remain in the candidate copy.
 
 In a Git checkout with the v0.2.1 commit available, run `python scripts/check_upgrade.py` with the current dependencies. It uses temporary SQLite files and separate API processes for seeding, upgrade, restart and rollback.
 

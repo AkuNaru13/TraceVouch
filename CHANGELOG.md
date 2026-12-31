@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.2 – 2026-12-31
+
+- Added verdict icons and highlighted the trace shown in the dashboard preview. Fixed header overlap on narrow screens.
+- Moved revision and run history into the scenario toolbar. Kept the save status and step count visible on mobile.
+- Added an ordered action list and expandable JSON to the trace preview. After saving, the importer now offers another import instead of a disabled save button.
+- Added browser checks for the action list, JSON disclosure, post-save controls and mobile header spacing.
+
 ## v0.3.1 – 2026-12-30
 
 - Removed stale SDK hashes from the release notes. Use the SHA256SUMS file attached to the same GitHub release as the packages.
