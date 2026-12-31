@@ -173,7 +173,7 @@ export default function TraceImporter({
             )}
             <label htmlFor="trace-upload">
               <span className="upload-caption">
-                Trace {format} <small>Up to 1 MiB</small>
+                Trace {format} <small>File limit: 1 MiB. Each trace must fit within 100 KiB after processing, including timestamps.</small>
               </span>
               <span className="upload-picker">
                 <span>

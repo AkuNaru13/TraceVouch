@@ -4,11 +4,46 @@ import argparse
 import hashlib
 import json
 import re
+import tarfile
+import zipfile
+from email.parser import BytesParser
 from pathlib import Path
 
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def check_metadata(path: Path, version: str) -> None:
+    try:
+        if path.suffix == ".whl":
+            with zipfile.ZipFile(path) as wheel:
+                names = [
+                    n for n in wheel.namelist() if n.endswith(".dist-info/METADATA")
+                ]
+                if names != [f"tracevouch_sdk-{version}.dist-info/METADATA"]:
+                    raise ValueError(f"{path.name}: unexpected wheel metadata path")
+                raw = wheel.read(names[0])
+        else:
+            with tarfile.open(path, "r:gz") as archive:
+                members = [
+                    m
+                    for m in archive
+                    if m.name.count("/") == 1 and m.name.endswith("/PKG-INFO")
+                ]
+                if len(members) != 1 or not members[0].isfile():
+                    raise ValueError(f"{path.name}: expected one top-level PKG-INFO")
+                raw = archive.extractfile(members[0]).read()
+    except (zipfile.BadZipFile, tarfile.TarError, EOFError) as exc:
+        raise ValueError(f"{path.name}: invalid SDK archive") from exc
+    metadata = BytesParser().parsebytes(raw, headersonly=True)
+    names = metadata.get_all("Name", [])
+    if (
+        len(names) != 1
+        or re.sub(r"[-_.]+", "-", names[0].lower()) != "tracevouch-sdk"
+        or metadata.get_all("Version") != [version]
+    ):
+        raise ValueError(f"{path.name}: expected tracevouch-sdk version {version}")
 
 
 def check(notes: str, version: str, assets: Path | None = None) -> None:
@@ -34,6 +69,9 @@ def check(notes: str, version: str, assets: Path | None = None) -> None:
     if len(lines) != len(names) or set(lines) != expected:
         raise ValueError("SHA256SUMS must match both SDK files exactly, once each.")
 
+    for name in names:
+        check_metadata(assets / name, version)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -49,7 +87,7 @@ def main():
     check((ROOT / "RELEASE_NOTES.md").read_text(encoding="utf-8"), version, args.assets)
     print(f"Release notes and versions verified for v{version}")
     if args.assets:
-        print("Both SDK checksums verified")
+        print("Both SDK checksums and package metadata verified")
 
 
 if __name__ == "__main__":

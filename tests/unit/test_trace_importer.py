@@ -10,6 +10,24 @@ from src.tracevouch.demo_agent import run
 client = TestClient(app, headers={"X-API-KEY": "dev-secret-token"})
 
 
+def test_processed_trace_size_includes_generated_timestamps():
+    from src.api.main import inspect_trace
+
+    payload = run("test").model_dump()
+    payload["metadata"] = {}
+    payload["final_response"] = ""
+    with patch("src.tracevouch.execution.datetime") as clock:
+        clock.now.return_value.isoformat.return_value = "2026-01-01T00:00:00+00:00"
+        size = len(inspect_trace(payload).model_dump_json().encode())
+        payload["final_response"] = "a" * (102400 - size)
+        assert client.post("/traces/validate", json=payload).json()["valid"]
+        payload["final_response"] += "a"
+        result = client.post("/traces/validate", json=payload).json()
+    assert not result["valid"] and not result["redacted"]
+    assert "100 KiB" in result["errors"][0] and "timestamps" in result["errors"][0]
+    assert not storage.DB.exists()
+
+
 def test_json_redaction():
     trace = run("test").model_dump()
     trace["metadata"] = {"items": [{"Authorization": "synthetic-value"}]}

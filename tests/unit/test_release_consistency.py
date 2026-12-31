@@ -1,4 +1,7 @@
 import hashlib
+import io
+import tarfile
+import zipfile
 
 import pytest
 
@@ -25,12 +28,36 @@ def test_stale_release_notes(bad):
         check(bad, VERSION)
 
 
-def test_manifest_requires_both_original_packages_once(tmp_path):
+def packages(tmp_path, bad_index=None, field=None):
     lines = []
-    for name in FILES:
-        data = name.encode()
-        (tmp_path / name).write_bytes(data)
+    for i, name in enumerate(FILES):
+        path = tmp_path / name
+        data = b"Name: tracevouch-sdk\nVersion: 1.2.3\n"
+        if i == bad_index:
+            data = data.replace(field, b"other")
+        if i == 0:
+            with zipfile.ZipFile(path, "w") as wheel:
+                wheel.writestr("tracevouch_sdk-1.2.3.dist-info/METADATA", data)
+        else:
+            with tarfile.open(path, "w:gz") as archive:
+                info = tarfile.TarInfo("tracevouch_sdk-1.2.3/PKG-INFO")
+                info.size = len(data)
+                archive.addfile(info, io.BytesIO(data))
+        data = path.read_bytes()
         lines.append(f"{hashlib.sha256(data).hexdigest()}  {name}\n")
+    return lines
+
+
+@pytest.mark.parametrize("index", [0, 1])
+@pytest.mark.parametrize("field", [b"tracevouch-sdk", b"1.2.3"])
+def test_wrong_metadata_with_matching_checksums(tmp_path, index, field):
+    (tmp_path / "SHA256SUMS").write_text("".join(packages(tmp_path, index, field)))
+    with pytest.raises(ValueError, match="expected tracevouch-sdk version"):
+        check(NOTES, VERSION, tmp_path)
+
+
+def test_manifest_requires_both_original_packages_once(tmp_path):
+    lines = packages(tmp_path)
     manifest = tmp_path / "SHA256SUMS"
     for invalid in (lines[:1], lines * 2, lines + ["unexpected"]):
         manifest.write_text("".join(invalid))

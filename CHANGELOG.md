@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.3 – Unreleased
+
+- The importer explains the 1 MiB file limit and the 100 KiB processed trace limit, including timestamps. Oversized traces now include guidance on reducing their size.
+- The release check verifies the SDK name and version inside both archives alongside their SHA256 checksums.
+
 ## v0.3.2 – 2026-12-31
 
 - Added verdict icons and highlighted the trace shown in the dashboard preview. Fixed header overlap on narrow screens.

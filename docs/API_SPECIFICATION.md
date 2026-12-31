@@ -13,7 +13,7 @@ The running service provides the current schema at GET /openapi.json with X-API-
 
 ```yaml
 openapi: 3.1.0
-info: {title: TraceVouch, version: 0.3.2}
+info: {title: TraceVouch, version: 0.3.3}
 servers: [{url: 'http://127.0.0.1:8000'}]
 paths:
   /health:

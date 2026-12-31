@@ -1,4 +1,4 @@
-# <img src="frontend/src/assets/logo/tracevouch.svg" width="40" alt=""> TraceVouch · v0.3.2
+# <img src="frontend/src/assets/logo/tracevouch.svg" width="40" alt=""> TraceVouch · v0.3.3
 
 [![CI](https://img.shields.io/github/actions/workflow/status/AkuNaru13/TraceVouch/ci.yml?branch=main&label=CI)](https://github.com/AkuNaru13/TraceVouch/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.13-blue)

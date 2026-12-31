@@ -6,7 +6,7 @@ Requires Python 3.10+ and a running TraceVouch API. From the repository root, in
 
 Start the local API, create a local account, then set `TRACEVOUCH_EMAIL` and
 `TRACEVOUCH_PASSWORD` for this example. Set `API_TOKEN` to your installation key.
-Use version 0.3.2 of both the API and SDK for these examples.
+Use version 0.3.3 of both the API and SDK for these examples.
 
 ```python
 import os
@@ -239,7 +239,7 @@ evaluation. Revisions cover trace content, excluding assertion results.
 
 ## Export OpenTelemetry traces
 
-TraceVouch 0.3.2 accepts OpenTelemetry trace exports over HTTP. The project environment already includes `opentelemetry-sdk`
+TraceVouch 0.3.3 accepts OpenTelemetry trace exports over HTTP. The project environment already includes `opentelemetry-sdk`
 and `opentelemetry-exporter-otlp-proto-http`. In another environment, install
 those two packages alongside the SDK. Start the local server and use a local
 account. This example uses only synthetic labels and does not call an AI model.

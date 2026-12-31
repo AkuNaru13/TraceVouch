@@ -20,7 +20,10 @@ def execute_trace(trace: Trace) -> None:
         times.append(datetime.now(UTC).isoformat())
     valid.metadata["step_timestamps"] = times
     if len(valid.model_dump_json().encode()) > 102400:
-        raise TraceTooLargeError("Trace exceeds 100 KiB")
+        raise TraceTooLargeError(
+            "Trace exceeds 100 KiB after processing, including timestamps. "
+            "Shorten large outputs or remove unnecessary metadata and try again."
+        )
     trace.metadata = redact_secrets(valid.metadata)
 
 
