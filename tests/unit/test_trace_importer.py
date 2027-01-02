@@ -24,6 +24,9 @@ def test_processed_trace_size_includes_generated_timestamps():
         size = len(inspect_trace(payload).model_dump_json().encode())
         payload["final_response"] = "a" * (102400 - size)
         assert client.post("/traces/validate", json=payload).json()["valid"]
+        oversized_copy = {**payload, "id": "x" * 100}
+        response = client.post("/traces", json=oversized_copy)
+        assert response.status_code == 422 and "100 KiB" in response.json()["detail"]
         payload["final_response"] += "a"
         result = client.post("/traces/validate", json=payload).json()
     assert not result["valid"] and not result["redacted"]

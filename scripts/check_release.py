@@ -14,6 +14,15 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 
 
+MODULES = ("tracevouch_sdk/__init__.py", "tracevouch_sdk/client.py")
+
+
+def require_files(files, required):
+    for name in required:
+        if len(files.get(name, [])) != 1 or files[name][0] <= 0:
+            raise ValueError(f"Missing, empty or duplicate SDK file: {name}")
+
+
 def check_metadata(path: Path, version: str) -> None:
     try:
         if path.suffix == ".whl":
@@ -23,6 +32,13 @@ def check_metadata(path: Path, version: str) -> None:
                 ]
                 if names != [f"tracevouch_sdk-{version}.dist-info/METADATA"]:
                     raise ValueError(f"{path.name}: unexpected wheel metadata path")
+                files = {}
+                for item in wheel.infolist():
+                    files.setdefault(item.filename, []).append(item.file_size)
+                require_files(
+                    files,
+                    (*MODULES, f"tracevouch_sdk-{version}.dist-info/licenses/LICENSE"),
+                )
                 raw = wheel.read(names[0])
         else:
             with tarfile.open(path, "r:gz") as archive:
@@ -33,6 +49,14 @@ def check_metadata(path: Path, version: str) -> None:
                 ]
                 if len(members) != 1 or not members[0].isfile():
                     raise ValueError(f"{path.name}: expected one top-level PKG-INFO")
+                root = members[0].name.split("/")[0] + "/"
+                files = {}
+                for item in archive.getmembers():
+                    if item.name.startswith(root):
+                        files.setdefault(item.name[len(root) :], []).append(
+                            item.size if item.isfile() else 0
+                        )
+                require_files(files, (*MODULES, "LICENSE", "pyproject.toml"))
                 raw = archive.extractfile(members[0]).read()
     except (zipfile.BadZipFile, tarfile.TarError, EOFError) as exc:
         raise ValueError(f"{path.name}: invalid SDK archive") from exc

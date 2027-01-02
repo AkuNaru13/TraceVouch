@@ -27,7 +27,7 @@ from src.tracevouch import __version__, demo_agent, editor, otlp, storage, usage
 from src.tracevouch.assertions import evaluate, target_step
 from src.tracevouch.auth import verify_api_key
 from src.tracevouch.editor import Scenario
-from src.tracevouch.execution import execute_trace
+from src.tracevouch.execution import TraceTooLargeError, execute_trace
 from src.tracevouch.models import Trace, redact_secrets
 from src.tracevouch.replay import compare_with_baseline, replay_trace
 from src.tracevouch.scenario import ScenarioMismatchError, run_scenario
@@ -407,6 +407,8 @@ def upload(trace: dict):
         return {"id": storage.save_trace(t).id}
     except IntegrityError:
         raise HTTPException(409, "Duplicate ID")
+    except TraceTooLargeError as exc:
+        raise HTTPException(422, str(exc)) from exc
     except (ValueError, RecursionError):
         raise HTTPException(422, "Invalid trace or size limit exceeded")
 

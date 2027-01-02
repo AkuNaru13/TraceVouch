@@ -626,10 +626,18 @@ def main():
                 page.get_by_role("button", name="Import another trace").click()
             else:
                 expect(page.get_by_role("alert")).to_contain_text("already saved")
-                page.get_by_role("button", name="Import as new trace").click()
+                save_copy = page.get_by_role("button", name="Import as new trace")
+                page.route("**/api/traces/validate", lambda route: route.fulfill(
+                    json={"valid": False, "errors": ["Trace exceeds 100 KiB"], "redacted": {}}
+                ), times=1)
+                save_copy.click()
+                expect(page.get_by_role("alert")).to_contain_text("100 KiB")
+                expect(page.locator(".import-meta code")).to_have_text("email-sent")
+                expect(page.locator("output")).to_contain_text("Not saved")
+                save_copy.click()
                 expect(page.locator("output")).to_have_text("Saved")
                 copy_id = page.locator(".import-meta code").inner_text()
-                assert copy_id != "email-sent"
+                assert copy_id != "email-sent" and len(copy_id) <= len("email-sent")
                 assert sdk.get_trace(copy_id)["steps"] == original["steps"]
                 assert sdk.get_trace("email-sent") == original
                 print("Duplicate import preserved the original and saved a separate copy")

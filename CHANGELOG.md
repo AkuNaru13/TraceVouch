@@ -1,6 +1,11 @@
 # Changelog
 
-## v0.3.4 – Unreleased
+## v0.3.5 – Unreleased
+
+- Duplicate imports revalidate before saving and preserve the preview on failure. Copy IDs fit within the original trace size.
+- SDK checks require package code and license files. CI installs both distributions in separate environments.
+
+## v0.3.4 – 2027-01-02
 
 - The pricing page distinguishes free GitHub installation from proposed Solo and Team hosting plans. Neither hosted plan is available for purchase.
 - If an imported trace ID already exists, choose **Import as new trace** to save a separate copy without overwriting the original.

@@ -21,6 +21,14 @@ type Report = {
   counts?: { rows: number; valid: number; invalid: number };
 };
 
+// IDs are ASCII. A longer ID can push a valid trace past 100 KiB.
+function copyId(original: string) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
+  const bytes = crypto.getRandomValues(new Uint8Array(Math.min(original.length, 32)));
+  const id = Array.from(bytes, (byte) => alphabet[byte % 64]).join("");
+  return id === original ? alphabet[(bytes[0] + 1) % 64] + id.slice(1) : id;
+}
+
 function masked(value: unknown): number {
   if (value === "[REDACTED]") return 1;
   if (!value || typeof value !== "object") return 0;
@@ -104,12 +112,17 @@ export default function TraceImporter({
         show(result);
       }
       if (result.valid && (!dry || report?.valid)) {
-        const payload = duplicate
-          ? { ...result.redacted, id: crypto.randomUUID() }
-          : result.redacted;
+        let payload = result.redacted;
         if (duplicate) {
-          show({ ...result, redacted: payload });
-          setDuplicate(false);
+          const copy = (await api("/traces/validate", "POST", {
+            ...payload,
+            id: copyId(payload.id),
+          })) as Report;
+          if (!copy.valid) {
+            fail(copy.errors.join(" ") || "Could not validate the copy.");
+            return;
+          }
+          payload = copy.redacted;
         }
         try {
           await api("/traces", "POST", payload);
@@ -119,6 +132,8 @@ export default function TraceImporter({
           fail("This trace ID is already saved. Import a copy with a new ID to keep both runs.");
           return;
         }
+        show({ ...result, redacted: payload });
+        setDuplicate(false);
         mark(true);
         notify("Trace imported");
       }

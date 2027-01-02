@@ -28,6 +28,15 @@ jobs:
           python -m build --no-isolation --outdir build/sdk-release src/sdk
           (cd build/sdk-release && sha256sum *.whl *.tar.gz > SHA256SUMS)
           python scripts/check_release.py build/sdk-release
+      - name: Test wheel and sdist in separate clean environments
+        run: |
+          for package in build/sdk-release/*.whl build/sdk-release/*.tar.gz; do
+            env_dir=$(mktemp -d)
+            python -m venv "$env_dir"
+            "$env_dir/bin/python" -m pip install --no-cache-dir "$package"
+            "$env_dir/bin/python" -m pip check
+            "$env_dir/bin/python" -I -c "from tracevouch_sdk import TraceVouchClient; print(TraceVouchClient)"
+          done
       - run: ruff check .
       - name: Python dependency audit (pip-audit with advisory severity gate)
         run: python scripts/audit.py
