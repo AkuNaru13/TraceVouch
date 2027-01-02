@@ -12,7 +12,7 @@ const pages = {
   ],
   pricing: [
     "Pricing | TraceVouch",
-    "Self-host the MIT-licensed community edition with no usage fees or license limits.",
+    "Install TraceVouch from GitHub for free or compare proposed monthly prices for managed Solo and Team workspaces.",
   ],
   about: [
     "About | TraceVouch",

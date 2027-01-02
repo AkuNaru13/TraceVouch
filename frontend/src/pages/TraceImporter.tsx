@@ -1,4 +1,5 @@
 import { FileJson, Upload, CircleCheck, CircleAlert } from "lucide-react";
+import { ApiError } from "../session";
 import TraceWave from "../TraceWave";
 import { actionLabel } from "../scenarios";
 import { notify } from "../notify";
@@ -38,6 +39,7 @@ export default function TraceImporter({
   const [file, pick] = useState<File>();
   const [dry, toggle] = useState(true);
   const [report, show] = useState<Report>();
+  const [duplicate, setDuplicate] = useState(false);
   const [saved, mark] = useState(false);
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
@@ -78,6 +80,7 @@ export default function TraceImporter({
     pick(f);
     show(undefined);
     mark(false);
+    setDuplicate(false);
     fail("");
   }
   const canSubmit = !!file && !busy && !saved;
@@ -101,7 +104,21 @@ export default function TraceImporter({
         show(result);
       }
       if (result.valid && (!dry || report?.valid)) {
-        await api("/traces", "POST", result.redacted);
+        const payload = duplicate
+          ? { ...result.redacted, id: crypto.randomUUID() }
+          : result.redacted;
+        if (duplicate) {
+          show({ ...result, redacted: payload });
+          setDuplicate(false);
+        }
+        try {
+          await api("/traces", "POST", payload);
+        } catch (e) {
+          if (!(e instanceof ApiError) || e.status !== 409) throw e;
+          setDuplicate(true);
+          fail("This trace ID is already saved. Import a copy with a new ID to keep both runs.");
+          return;
+        }
         mark(true);
         notify("Trace imported");
       }
@@ -225,12 +242,11 @@ export default function TraceImporter({
             <div className="import-actions flex flex-wrap gap-3">
               {!saved && (
                 <button
-                  aria-label={submitLabel}
                   className="btn btn-primary"
                   disabled={!canSubmit}
                   onClick={validate}
                 >
-                  {submitLabel}
+                  {duplicate ? "Import as new trace" : submitLabel}
                 </button>
               )}
               {file && (

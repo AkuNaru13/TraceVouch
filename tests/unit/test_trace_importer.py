@@ -1,4 +1,7 @@
+import json
+from pathlib import Path
 from unittest.mock import patch
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
 from tracevouch_sdk import TraceVouchClient
@@ -26,6 +29,21 @@ def test_processed_trace_size_includes_generated_timestamps():
     assert not result["valid"] and not result["redacted"]
     assert "100 KiB" in result["errors"][0] and "timestamps" in result["errors"][0]
     assert not storage.DB.exists()
+
+
+def test_duplicate_sample_cannot_overwrite_original():
+    sample = json.loads(Path("frontend/public/sample.json").read_text(encoding="utf8"))
+    assert client.post("/traces", json=sample).status_code == 201
+    url = "/traces/" + sample["id"]
+    original = client.get(url).json()
+    modified = {**sample, "final_response": "Changed response"}
+    preview = client.post("/traces/validate", json=modified).json()
+    assert preview["valid"]
+    assert client.post("/traces", json=preview["redacted"]).status_code == 409
+    copy = {**preview["redacted"], "id": str(uuid4())}
+    assert client.post("/traces", json=copy).status_code == 201
+    assert client.get(url).json() == original
+    assert client.get("/traces/" + copy["id"]).json()["final_response"] == "Changed response"
 
 
 def test_json_redaction():

@@ -56,6 +56,18 @@ def test_wrong_metadata_with_matching_checksums(tmp_path, index, field):
         check(NOTES, VERSION, tmp_path)
 
 
+@pytest.mark.parametrize("index", [0, 1])
+def test_mislabeled_archive_rejected_even_with_fresh_manifest(tmp_path, index):
+    lines = packages(tmp_path)
+    data = (tmp_path / FILES[1 - index]).read_bytes()
+    name = FILES[index]
+    (tmp_path / name).write_bytes(data)
+    lines[index] = f"{hashlib.sha256(data).hexdigest()}  {name}\n"
+    (tmp_path / "SHA256SUMS").write_text("".join(lines))
+    with pytest.raises(ValueError, match="invalid SDK archive"):
+        check(NOTES, VERSION, tmp_path)
+
+
 def test_manifest_requires_both_original_packages_once(tmp_path):
     lines = packages(tmp_path)
     manifest = tmp_path / "SHA256SUMS"

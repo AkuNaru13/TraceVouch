@@ -16,6 +16,16 @@ Suppose you ask an agent to draft an email. It replies “Done.” Did it save a
 
 TraceVouch evaluates recorded actions. It cannot block a live tool call or verify actions outside the recording.
 
+![TraceVouch dashboard with synthetic agent runs and a failed email check](docs/dashboard.jpg)
+
+[Watch the 30-second walkthrough](frontend/public/walkthrough.mp4)
+
+## Pricing
+
+**GitHub installation is free (₹0)** for personal and commercial use under MIT. No subscription or TraceVouch usage fees apply. You cover your own infrastructure and any external model API costs.
+
+Proposed managed hosting in India starts at ₹499/month for Solo or ₹1,999/month for a Team workspace with up to five people. These plans are estimates and are not available for purchase yet.
+
 ## Quick start
 
 Install Git and Docker with Compose v2. For native setup on Windows or Linux, see the [deployment guide](DEPLOY.md).
@@ -34,10 +44,14 @@ To stop the app and keep your data, run `docker compose down`.
 ## Try the email example
 
 1. Open **Import trace**, select [sample.json](frontend/public/sample.json) from the checkout, validate it and save the trace.
-2. Choose **Create Scenario from Trace**. In **Create assertion**, select **Action is forbidden** and enter `send_email`.
-3. Save and run the scenario. Expect **Fail**. Open the timeline to find the call that sent the email.
+2. On the dashboard, choose **View** for the imported run. Expand **Create assertion**, select **Action is forbidden** and enter `send_email`.
+3. Click **Run checks**. Expect **Fail**. Open the timeline to find the call that sent the email.
+
+To reuse the steps as a test case, choose **Create Scenario from Trace** in the importer after validation. Save the scenario in the editor.
 
 [How verdicts work](docs/USER_GUIDE.md#checking-a-draft-only-agent) · [Compare recordings](docs/USER_GUIDE.md#trace-regression-comparisons) · [Export an offline report](docs/USER_GUIDE.md#offline-trace-reports)
+
+If the ID already exists, choose **Import as new trace** to keep both recordings.
 
 ## Connect your agent
 

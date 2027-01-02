@@ -1,6 +1,13 @@
 # Changelog
 
-## v0.3.3 – Unreleased
+## v0.3.4 – Unreleased
+
+- The pricing page distinguishes free GitHub installation from proposed Solo and Team hosting plans. Neither hosted plan is available for purchase.
+- If an imported trace ID already exists, choose **Import as new trace** to save a separate copy without overwriting the original.
+- The daily trial now follows the email and publishing examples. The README includes a dashboard preview and walkthrough.
+- CI builds the SDK source archive and wheel and checks their metadata and checksums. Updated GitHub Actions across both workflows.
+
+## v0.3.3 – 2026-12-31
 
 - The importer explains the 1 MiB file limit and the 100 KiB processed trace limit, including timestamps. Oversized traces now include guidance on reducing their size.
 - The release check verifies the SDK name and version inside both archives alongside their SHA256 checksums.

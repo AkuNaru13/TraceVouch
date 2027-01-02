@@ -170,7 +170,7 @@ function Features() {
       <a
         className="cta mt-8"
         rel="noopener noreferrer"
-        href={repo + "#installation"}
+        href={repo + "#quick-start"}
       >
         Installation guide <ArrowUpRight size={18} />
       </a>
@@ -178,22 +178,75 @@ function Features() {
   );
 }
 function Pricing() {
+  const plans = [
+    {
+      name: "Self-hosted",
+      price: "₹0",
+      unit: "Free under MIT",
+      description: "Run TraceVouch on your own machine.",
+      features: ["Full dashboard, editor and Python SDK", "Local storage and offline reports", "No TraceVouch usage fees"],
+    },
+    {
+      name: "Cloud Solo",
+      price: "₹499",
+      unit: "per month",
+      description: "One hosted workspace for one person.",
+      features: ["Everything in the GitHub version", "Managed updates and backups", "Access your runs across devices"],
+    },
+    {
+      name: "Cloud Team",
+      price: "₹1,999",
+      unit: "per month",
+      description: "One shared workspace for up to five people.",
+      features: ["Everything in Solo", "Shared scenarios and baselines", "Review failed runs with teammates"],
+    },
+  ];
   return (
     <section className="blockspace">
       <h1>Pricing</h1>
       <p className="copy">
-        TraceVouch is free to run on your machine. The dashboard, Python SDK
-        and scenario editor are all included under the MIT license.
+        Install from GitHub for free. Prefer managed hosting? We’re planning two
+        cloud options. Prices are estimates in INR. Neither plan is on sale yet.
       </p>
-      <a className="cta mt-6" href={repo + "#installation"}>
-        Installation guide <ArrowUpRight size={18} />
-      </a>
-      <h2 className="mt-12">Will replay use my API credits?</h2>
+      <div className="grid gap-5 lg:grid-cols-3 my-10">
+        {plans.map((plan, index) => (
+          <article key={plan.name} className="price-plan">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h2 className="text-xl font-bold">{plan.name}</h2>
+              <span className="text-sm font-semibold text-[var(--link)]">
+                {index === 0 ? "Available now" : "Proposed"}
+              </span>
+            </div>
+            <p className="flex flex-wrap items-baseline gap-2 mt-6">
+              <strong className="text-4xl tracking-tight">{plan.price}</strong>
+              <span className="text-sm text-[var(--secondary)]">{plan.unit}</span>
+            </p>
+            <p className="mt-4">{plan.description}</p>
+            <ul className="border-t border-[var(--line)] mt-6 pt-5 mb-7 space-y-3">
+              {plan.features.map((feature) => (
+                <li key={feature} className="flex gap-2 text-sm">
+                  <CircleCheck size={17} aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--link)]" />
+                  {feature}
+                </li>
+              ))}
+            </ul>
+            {index === 0 ? (
+              <a className="cta mt-auto" href={repo + "#quick-start"}>
+                Install from GitHub <ArrowUpRight size={18} />
+              </a>
+            ) : (
+              <a className="mt-auto text-[var(--link)] font-semibold py-3 flex gap-2 items-center" href={base + "contact/"}>
+                Ask about {plan.name} <ArrowRight size={18} />
+              </a>
+            )}
+          </article>
+        ))}
+      </div>
+      <h2>Will replay use my API credits?</h2>
       <p className="copy">
-        No. Replay reads the recorded steps locally. If you use a paid API to
-        generate new runs, your provider’s usual rates apply.
+        No. Replay reads recorded steps locally. You cover your own infrastructure
+        when self-hosting and any provider fees for generating new runs.
       </p>
-      <p className="copy">Hosted plans have no launch date yet.</p>
     </section>
   );
 }
@@ -423,7 +476,7 @@ function Home() {
           <div className="hero-actions">
             <a
               className="cta"
-              href={local ? "/auth/register" : repo + "#installation"}
+              href={local ? "/auth/register" : repo + "#quick-start"}
             >
               {local ? "Create local account" : "Install TraceVouch"}{" "}
               <ArrowRight size={18} />
@@ -481,7 +534,7 @@ function Home() {
           <h2>Test an AI agent’s actions</h2>
           <p>Open the dashboard and select <strong>Run demo</strong>. No trace file needed.</p>
         </div>
-        <a className="cta" href={local ? "/dashboard" : repo + "#installation"}>
+        <a className="cta" href={local ? "/dashboard" : repo + "#quick-start"}>
           {local ? "Open dashboard" : "Install TraceVouch"} <ArrowRight size={18} />
         </a>
       </section>

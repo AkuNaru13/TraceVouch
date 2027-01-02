@@ -122,6 +122,20 @@ with sync_playwright() as pw:
                     "https://akunaru13.github.io/TraceVouch/" + path + '"',
                 ]
             )
+            if path == "pricing/":
+                plans = p.locator("main article")
+                expect(plans).to_have_count(3)
+                expect(plans.first).to_contain_text("₹0")
+                expect(plans.first.get_by_role("link")).to_have_attribute(
+                    "href", "https://github.com/AkuNaru13/TraceVouch#quick-start"
+                )
+                for index, price in [(1, "₹499"), (2, "₹1,999")]:
+                    plan = plans.nth(index)
+                    expect(plan).to_contain_text("Proposed")
+                    expect(plan).to_contain_text(price)
+                    expect(plan.get_by_role("link")).to_have_attribute(
+                        "href", "/TraceVouch/contact/"
+                    )
             if path == "contact/":
                 p.locator("#contact").wait_for()
                 if p.locator("#email").count():

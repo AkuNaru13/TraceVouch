@@ -614,6 +614,25 @@ def main():
         expect(page.locator(".saved-case")).to_have_count(len(expected), timeout=15000)
         expect(page.get_by_role("checkbox", name="Cursor 0", exact=True)).to_have_count(1)
         print("Scenario editor loaded multiple cursor pages")
+
+        page.goto(base + "/import")
+        for attempt in range(2):
+            page.get_by_role("button", name="Use sample JSON").click()
+            page.get_by_role("button", name="Validate", exact=True).click()
+            page.get_by_role("button", name="Save validated trace").click()
+            if attempt == 0:
+                expect(page.locator("output")).to_have_text("Saved")
+                original = sdk.get_trace("email-sent")
+                page.get_by_role("button", name="Import another trace").click()
+            else:
+                expect(page.get_by_role("alert")).to_contain_text("already saved")
+                page.get_by_role("button", name="Import as new trace").click()
+                expect(page.locator("output")).to_have_text("Saved")
+                copy_id = page.locator(".import-meta code").inner_text()
+                assert copy_id != "email-sent"
+                assert sdk.get_trace(copy_id)["steps"] == original["steps"]
+                assert sdk.get_trace("email-sent") == original
+                print("Duplicate import preserved the original and saved a separate copy")
         page.get_by_role("button", name="Log out").click()
         expect(page).to_have_url(base + "/login", timeout=30_000)
         assert page.evaluate("""["jwt", "apiKey", "tracevouch.guide"].every(

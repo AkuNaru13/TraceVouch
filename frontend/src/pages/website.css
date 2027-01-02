@@ -71,6 +71,17 @@
   max-width: 46ch;
   margin-top: 1.4rem;
 }
+.site .price-plan {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(1.25rem, 2vw, 2rem);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.site .price-plan:first-child {
+  border-color: var(--link);
+}
 .site .trace {
   color: white;
   background: var(--ink);

@@ -9,6 +9,15 @@ export function forget() {
   sessionStorage.removeItem("jwt");
   sessionStorage.removeItem("apiKey");
 }
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 export async function api(path: string, method = "GET", body?: unknown) {
   const token = sessionStorage.getItem("jwt");
   if (!token) throw Error("Login required");
@@ -27,6 +36,6 @@ export async function api(path: string, method = "GET", body?: unknown) {
     location.replace("/login");
     throw Error("Session expired");
   }
-  if (!r.ok) throw Error((await r.json()).detail || "API request failed");
+  if (!r.ok) throw new ApiError(r.status, (await r.json()).detail || "API request failed");
   if (r.status !== 204) return r.json();
 }

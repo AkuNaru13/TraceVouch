@@ -1,5 +1,7 @@
 # Asset provenance
 
+The README dashboard preview (docs/dashboard.jpg) is a Chrome screenshot of TraceVouch v0.3.4 with four synthetic demo runs. Project artwork is MIT licensed. See the third-party notices for fonts and icons.
+
 Reviewed 23 December 2026. Dates are first additions from git log --follow --diff-filter=A. The project MIT designation for project-specific artwork follows the [repository license](LICENSE), commit context and visual inspection. Git documents inclusion, not independent proof of authorship or trademark rights. The [Inter notice](frontend/public/fonts/OFL.txt) applies to both fonts.
 
 | Path | First added | Commit | Origin and disposition | License |
